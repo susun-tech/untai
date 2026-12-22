@@ -1,25 +1,31 @@
 import type { Project } from '@shared/types'
 import { Columns3Icon, InfoIcon, ListIcon, ListTreeIcon, RefreshCwIcon } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, IconButton, INPUT } from '@renderer/components/ui'
+import { Button, IconButton } from '@renderer/components/ui'
 import { BeadPanel } from '@renderer/features/bead/BeadPanel'
 import { NewBeadDialog } from '@renderer/features/bead/NewBeadDialog'
 import { Board } from '@renderer/features/board/Board'
 import { Hierarchy } from '@renderer/features/board/Hierarchy'
 import { List } from '@renderer/features/board/List'
+import { TextFilter, Toolbar } from '@renderer/features/board/Toolbar'
 import {
   CLOSED,
   beadsIn,
   columnsOf,
   indexBeads,
+  isFiltering,
+  isOverdue,
   matches,
+  passes,
   treeOf
 } from '@renderer/features/board/model'
 import { Epics } from '@renderer/features/epics/Epics'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
+import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
+import { Breadcrumb } from './Breadcrumb'
 
 const TITLES = { active: 'Active', ready: 'Ready to start', all: 'All beads', epics: 'All epics' }
 
@@ -30,9 +36,10 @@ const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.closest('input, textarea, select') !== null
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { beads, ready, loading, loaded, error, view, layout, query, selected, expanded } =
+  const { beads, ready, loading, loaded, error, view, layout, query, filters, selected, expanded } =
     useWorkspace()
-  const { load, select, setExpanded, setLayout, setQuery } = useWorkspace.getState()
+  const sort = useSorting((s) => s.beads)
+  const { load, select, setExpanded, setLayout } = useWorkspace.getState()
   const [dialog, setDialog] = useState<'new' | 'palette' | null>(null)
 
   useEffect(() => {
@@ -82,21 +89,24 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
 
   const index = useMemo(() => indexBeads(beads), [beads])
   const search = useDeferredValue(query.trim())
+  const narrowed = search !== '' || isFiltering(filters)
+  const inView = useMemo(() => beadsIn(view, beads, index, ready), [view, beads, index, ready])
   const shown = useMemo(
-    () => beadsIn(view, beads, index, ready).filter((bead) => matches(bead, search)),
-    [view, beads, index, ready, search]
+    () => inView.filter((bead) => matches(bead, search) && passes(bead, filters)),
+    [inView, search, filters]
   )
-  const columns = useMemo(() => columnsOf(shown), [shown])
+  const columns = useMemo(() => columnsOf(shown, sort), [shown, sort])
   const viewed = view.kind === 'epic' ? view.id : null
   const tree = useMemo(() => {
     if (layout !== 'hierarchy') return []
-    const inView = beadsIn(view, beads, index, ready, true)
+    const withEpics = beadsIn(view, beads, index, ready, true)
     return treeOf(
-      inView.filter((bead) => matches(bead, search)),
+      withEpics.filter((bead) => matches(bead, search) && passes(bead, filters)),
       index,
-      viewed
+      viewed,
+      sort
     )
-  }, [layout, view, viewed, beads, index, ready, search])
+  }, [layout, view, viewed, beads, index, ready, search, filters, sort])
   const empty = layout === 'hierarchy' ? tree.length === 0 : shown.length === 0
   const counts = useMemo(
     () => ({
@@ -111,7 +121,16 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const epic = view.kind === 'epic' ? index.byId.get(view.id) : undefined
   const title = view.kind === 'epic' ? (epic?.title ?? view.id) : TITLES[view.kind]
   const open = selected ? index.byId.get(selected) : undefined
-  const done = shown.filter((bead) => bead.status === CLOSED).length
+  const summary = useMemo(() => {
+    const done = inView.filter((bead) => bead.status === CLOSED).length
+    const startable = inView.filter((bead) => ready.has(bead.id)).length
+    if (view.kind === 'epics') return `${counts.epics} open`
+    if (view.kind === 'ready') return `${startable} ready`
+    const progress =
+      view.kind === 'epic' ? `${done} of ${inView.length} closed` : `${inView.length - done} open`
+    return `${progress} · ${startable} ready`
+  }, [inView, ready, view, counts.epics])
+  const late = inView.filter((bead) => isOverdue(bead)).length
 
   return (
     <div
@@ -136,63 +155,66 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           inert={open !== undefined && expanded}
           className="flex min-w-[300px] flex-1 flex-col"
         >
-          <header className="flex h-11 shrink-0 items-center gap-2 px-4 app-drag">
-            <h1 className="truncate font-semibold">{title}</h1>
-            {epic && (
-              <>
-                <span className="shrink-0 text-muted tabular-nums">
-                  {done} of {shown.length} closed
-                </span>
+          <div className="@container shrink-0">
+            <header className="flex h-11 items-center gap-2 px-4 app-drag">
+              <Breadcrumb project={project} title={title} inEpics={view.kind === 'epic'} />
+              {epic && (
                 <IconButton
                   label="About this epic"
                   onClick={() => select(epic.id)}
-                  className="app-no-drag"
+                  className="-mx-1 app-no-drag"
                 >
                   <InfoIcon />
                 </IconButton>
-              </>
-            )}
-            <div className="ml-auto flex items-center gap-1 app-no-drag">
-              <input
-                type="search"
-                aria-label="Filter"
-                placeholder="Filter…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                className={cn(INPUT, 'mr-1 h-7 w-44')}
-              />
-              {view.kind !== 'epics' && (
-                <>
-                  <IconButton
-                    label="Board"
-                    aria-pressed={layout === 'board'}
-                    onClick={() => setLayout('board')}
-                  >
-                    <Columns3Icon />
-                  </IconButton>
-                  <IconButton
-                    label="List"
-                    aria-pressed={layout === 'list'}
-                    onClick={() => setLayout('list')}
-                  >
-                    <ListIcon />
-                  </IconButton>
-                  <IconButton
-                    label="Hierarchy"
-                    aria-pressed={layout === 'hierarchy'}
-                    onClick={() => setLayout('hierarchy')}
-                  >
-                    <ListTreeIcon />
-                  </IconButton>
-                </>
               )}
-              <IconButton label="Refresh" onClick={() => void load()}>
-                <RefreshCwIcon
-                  className={cn(loading && 'animate-spin motion-reduce:animate-none')}
-                />
-              </IconButton>
-            </div>
-          </header>
+              {loaded && (
+                <span className="ml-1 truncate text-[12px] text-muted tabular-nums @max-xl:hidden">
+                  {summary}
+                  {late > 0 && (
+                    <>
+                      {' · '}
+                      <span className="text-danger">{late} overdue</span>
+                    </>
+                  )}
+                </span>
+              )}
+              <div className="ml-auto flex shrink-0 items-center gap-1 app-no-drag">
+                {view.kind === 'epics' && <TextFilter />}
+                {view.kind !== 'epics' && (
+                  <>
+                    <IconButton
+                      label="Board"
+                      aria-pressed={layout === 'board'}
+                      onClick={() => setLayout('board')}
+                    >
+                      <Columns3Icon />
+                    </IconButton>
+                    <IconButton
+                      label="List"
+                      aria-pressed={layout === 'list'}
+                      onClick={() => setLayout('list')}
+                    >
+                      <ListIcon />
+                    </IconButton>
+                    <IconButton
+                      label="Hierarchy"
+                      aria-pressed={layout === 'hierarchy'}
+                      onClick={() => setLayout('hierarchy')}
+                    >
+                      <ListTreeIcon />
+                    </IconButton>
+                  </>
+                )}
+                <IconButton label="Refresh" onClick={() => void load()}>
+                  <RefreshCwIcon
+                    className={cn(loading && 'animate-spin motion-reduce:animate-none')}
+                  />
+                </IconButton>
+              </div>
+            </header>
+          </div>
+
+          {loaded && view.kind !== 'epics' && <Toolbar beads={inView} shown={shown.length} />}
 
           {error && (
             <div role="alert" className="mx-4 mb-3 flex items-center gap-3 text-danger">
@@ -212,7 +234,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                 />
               ) : empty && layout !== 'board' ? (
                 <p className="m-auto text-muted">
-                  {search ? 'Nothing here matches the filter.' : 'No beads here.'}
+                  {narrowed ? 'Nothing here matches the filter.' : 'No beads here.'}
                 </p>
               ) : layout === 'board' ? (
                 <Board
@@ -224,10 +246,10 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                 />
               ) : layout === 'hierarchy' ? (
                 <Hierarchy
-                  key={`${JSON.stringify(view)} ${search !== ''}`}
+                  key={`${JSON.stringify(view)} ${narrowed}`}
                   nodes={tree}
                   index={index}
-                  searching={search !== ''}
+                  searching={narrowed}
                 />
               ) : (
                 <List key={JSON.stringify(view)} columns={columns} index={index} />

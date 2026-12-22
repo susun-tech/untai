@@ -2,16 +2,21 @@ import type { Bead } from '@shared/types'
 import { describe, expect, it } from 'vitest'
 import {
   beadsIn,
+  NO_FILTERS,
   branchesOf,
+  choicesOf,
   columnsOf,
   indexBeads,
   matches,
+  isOverdue,
   openBlockers,
+  passes,
   percentOf,
   sortEpics,
   treeOf,
   type Epic,
   type EpicSort,
+  type Filters,
   type TreeNode
 } from './model'
 
@@ -156,6 +161,61 @@ it('matches wants every word, in any field', () => {
   expect(matches(b, 'rate SECURITY dewi')).toBe(true)
   expect(matches(b, 'rate frontend')).toBe(false)
   expect(matches(b, '')).toBe(true)
+})
+
+describe('filters', () => {
+  const some = [
+    bead('a', { priority: 0, labels: ['api', 'web'], assignee: 'Dewi' }),
+    bead('b', { priority: 1, labels: ['web'] }),
+    bead('c', { priority: 1, issue_type: 'bug' })
+  ]
+  const left = (filters: Partial<Filters>): string[] =>
+    ids(some.filter((b) => passes(b, { ...NO_FILTERS, ...filters })))
+
+  it('take any value of a field, and need every field', () => {
+    expect(left({})).toEqual(['a', 'b', 'c'])
+    expect(left({ priority: ['0', '1'] })).toEqual(['a', 'b', 'c'])
+    expect(left({ priority: ['1'], label: ['api', 'web'] })).toEqual(['b'])
+    expect(left({ label: [''] })).toEqual(['c'])
+    expect(left({ assignee: [''], type: ['bug'] })).toEqual(['c'])
+  })
+
+  it('offer what the beads have, with nothing last and what is chosen kept', () => {
+    expect(choicesOf(some, 'label', ['gone'])).toEqual([
+      { value: 'api', count: 1 },
+      { value: 'gone', count: 0 },
+      { value: 'web', count: 2 },
+      { value: '', count: 1 }
+    ])
+  })
+})
+
+describe('isOverdue', () => {
+  const now = new Date(2026, 5, 10, 15)
+  const due = (day: number, rest: Partial<Bead> = {}): boolean =>
+    isOverdue(bead('a', { due_at: new Date(2026, 5, day).toISOString(), ...rest }), now)
+
+  it('starts the day after, and never for a closed bead', () => {
+    expect([due(9), due(10), due(11)]).toEqual([true, false, false])
+    expect(due(9, { status: 'closed' })).toBe(false)
+    expect(isOverdue(bead('a'), now)).toBe(false)
+  })
+})
+
+describe('sorting beads', () => {
+  const some = [
+    bead('a', { priority: 3, created_at: '2026-01-02T00:00:00Z' }),
+    bead('b', { priority: 1, due_at: '2026-03-02T00:00:00Z' }),
+    bead('c', { priority: 2, due_at: '2026-03-01T00:00:00Z' })
+  ]
+
+  it('orders each column and the tree, with undated beads last by due date', () => {
+    expect(ids(columnsOf(some)[0].beads)).toEqual(['b', 'c', 'a'])
+    expect(ids(columnsOf(some, 'due')[0].beads)).toEqual(['c', 'b', 'a'])
+    expect(ids(columnsOf(some, 'newest')[0].beads)[0]).toBe('a')
+    const tree = treeOf(some, indexBeads(some), null, 'due')
+    expect(tree.map((node) => node.bead.id)).toEqual(['c', 'b', 'a'])
+  })
 })
 
 describe('treeOf', () => {

@@ -153,7 +153,7 @@ test('the sidebar resizes by mouse and keyboard, and keeps its width', async () 
   const { page } = t
   const edge = page.getByRole('separator', { name: 'Resize the sidebar' })
   const width = async (): Promise<number> =>
-    (await page.getByRole('navigation').boundingBox())!.width
+    (await page.getByRole('navigation', { name: 'Project' }).boundingBox())!.width
   const drag = async (by: number): Promise<void> => {
     const from = (await edge.boundingBox())!
     await page.mouse.move(from.x + 3, 400)
@@ -178,7 +178,7 @@ test('the sidebar resizes by mouse and keyboard, and keeps its width', async () 
 
   await page.reload()
   await chooseFolder(t, ledger.path)
-  await expect(page.getByRole('navigation')).toHaveCSS('width', '404px')
+  await expect(page.getByRole('navigation', { name: 'Project' })).toHaveCSS('width', '404px')
 
   // A smaller window takes the room back from the sidebar before the board.
   const resize = (size: number): Promise<void> =>

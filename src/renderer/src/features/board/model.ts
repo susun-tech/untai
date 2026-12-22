@@ -117,6 +117,66 @@ export function matches(bead: Bead, query: string): boolean {
     .every((word) => text.includes(word))
 }
 
+// A date alone is midnight as that day starts, and what is due today isn't late yet.
+export function isOverdue({ due_at, status }: Bead, now = new Date()): boolean {
+  if (!due_at || status === CLOSED) return false
+  return new Date(due_at).setHours(0, 0, 0, 0) < new Date(now).setHours(0, 0, 0, 0)
+}
+
+export const FILTER_FIELDS = ['priority', 'type', 'label', 'assignee'] as const
+export type FilterField = (typeof FILTER_FIELDS)[number]
+export type Filters = Record<FilterField, string[]> & { overdue: boolean }
+
+export const NO_FILTERS: Filters = {
+  priority: [],
+  type: [],
+  label: [],
+  assignee: [],
+  overdue: false
+}
+
+// What a bead without a label or an assignee is filed under.
+export const NONE = ''
+
+function valuesOf(bead: Bead, field: FilterField): string[] {
+  if (field === 'priority') return [String(bead.priority)]
+  if (field === 'type') return [bead.issue_type]
+  if (field === 'assignee') return [bead.assignee ?? NONE]
+  return bead.labels?.length ? bead.labels : [NONE]
+}
+
+// Any of the values chosen for a field will do, and every field with some must agree.
+export function passes(bead: Bead, filters: Filters): boolean {
+  if (filters.overdue && !isOverdue(bead)) return false
+  return FILTER_FIELDS.every(
+    (field) =>
+      filters[field].length === 0 ||
+      valuesOf(bead, field).some((value) => filters[field].includes(value))
+  )
+}
+
+export const isFiltering = (filters: Filters): boolean =>
+  filters.overdue || FILTER_FIELDS.some((field) => filters[field].length > 0)
+
+export interface Choice {
+  value: string
+  count: number
+}
+
+// The values a field has among some beads. One already chosen stays, so it can be unchosen.
+export function choicesOf(beads: Bead[], field: FilterField, chosen: string[]): Choice[] {
+  const counts = new Map(chosen.map((value) => [value, 0]))
+  for (const bead of beads)
+    for (const value of new Set(valuesOf(bead, field)))
+      counts.set(value, (counts.get(value) ?? 0) + 1)
+  return [...counts]
+    .map(([value, count]) => ({ value, count }))
+    .sort(
+      (a, b) =>
+        Number(a.value === NONE) - Number(b.value === NONE) || a.value.localeCompare(b.value)
+    )
+}
+
 export function beadsIn(
   view: View,
   beads: Bead[],
@@ -144,13 +204,32 @@ const byPriority = (a: Bead, b: Bead): number =>
 const byClosing = (a: Bead, b: Bead): number =>
   (b.closed_at ?? b.updated_at).localeCompare(a.closed_at ?? a.updated_at)
 
-export function columnsOf(beads: Bead[]): Column[] {
+export const BEAD_SORTS = ['priority', 'updated', 'newest', 'oldest', 'due', 'title'] as const
+export type BeadSort = (typeof BEAD_SORTS)[number]
+
+const BEAD_ORDER: Record<BeadSort, (a: Bead, b: Bead) => number> = {
+  priority: byPriority,
+  updated: (a, b) => b.updated_at.localeCompare(a.updated_at),
+  newest: (a, b) => b.created_at.localeCompare(a.created_at),
+  oldest: (a, b) => a.created_at.localeCompare(b.created_at),
+  // The ones without a date come after every one with.
+  due: (a, b) =>
+    Number(!a.due_at) - Number(!b.due_at) ||
+    (a.due_at ?? '').localeCompare(b.due_at ?? '') ||
+    byPriority(a, b),
+  title: (a, b) => a.title.localeCompare(b.title)
+}
+
+// Sorted by priority, closed beads still go by when they closed: theirs says little by then.
+export function columnsOf(beads: Bead[], sort: BeadSort = 'priority'): Column[] {
   const groups = Map.groupBy(beads, (bead) => bead.status)
   const others = [...groups.keys()].filter((status) => !COLUMNS.includes(status)).sort()
   const statuses = [...COLUMNS.slice(0, -1), ...others, CLOSED]
   return statuses.map((status) => ({
     status,
-    beads: (groups.get(status) ?? []).sort(status === CLOSED ? byClosing : byPriority)
+    beads: (groups.get(status) ?? []).sort(
+      status === CLOSED && sort === 'priority' ? byClosing : BEAD_ORDER[sort]
+    )
   }))
 }
 
@@ -161,12 +240,18 @@ export interface TreeNode {
   children: TreeNode[]
 }
 
-const closedLast = (a: TreeNode, b: TreeNode): number =>
-  Number(a.bead.status === CLOSED) - Number(b.bead.status === CLOSED) || byPriority(a.bead, b.bead)
-
 // The beads under their parents, with the parents the view leaves out put back. `top` is the epic
 // on show, which its own tree leaves out.
-export function treeOf(beads: Bead[], { byId }: Index, top: string | null): TreeNode[] {
+export function treeOf(
+  beads: Bead[],
+  { byId }: Index,
+  top: string | null,
+  sort: BeadSort = 'priority'
+): TreeNode[] {
+  const closedLast = (a: TreeNode, b: TreeNode): number =>
+    Number(a.bead.status === CLOSED) - Number(b.bead.status === CLOSED) ||
+    BEAD_ORDER[sort](a.bead, b.bead)
+
   const nodes = new Map<string, TreeNode>()
   for (const bead of beads) nodes.set(bead.id, { bead, context: false, children: [] })
   // A Map visits what is added while it is walked, so this climbs to the top.

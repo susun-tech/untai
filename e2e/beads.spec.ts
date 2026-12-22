@@ -33,7 +33,10 @@ test('a change made in a terminal shows up by itself', async () => {
 })
 
 test('an epic in the sidebar shows only what is inside it', async () => {
-  await t.page.getByRole('navigation').getByRole('button', { name: 'Recurring invoices' }).click()
+  await t.page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('button', { name: 'Recurring invoices' })
+    .click()
   await expect(t.page.getByRole('heading', { name: 'Recurring invoices' })).toBeVisible()
   await expect(card(picker)).toBeVisible()
   await expect(card(webhook)).toHaveCount(0)
@@ -111,7 +114,7 @@ test('an open bead sits beside its card, and expands and shrinks', async () => {
     .toBe(0)
 
   await panel.getByRole('button', { name: 'Expand' }).click()
-  const nav = await box(t.page.getByRole('navigation'))
+  const nav = await box(t.page.getByRole('navigation', { name: 'Project' }))
   expect((await box(panel)).x).toBeCloseTo(nav.x + nav.width, 0)
   // Escape goes back a step at a time.
   await t.page.keyboard.press('Escape')
@@ -138,7 +141,7 @@ test('the hierarchy nests beads, folds, and opens one by mouse or keyboard', asy
   await expect(t.page.getByRole('complementary', { name: model })).toBeVisible()
 
   // A match keeps its parent, to show where it belongs.
-  await t.page.getByLabel('Filter').fill('picker')
+  await t.page.getByRole('searchbox').fill('picker')
   await expect(t.page.getByRole('treeitem')).toHaveCount(2)
-  await t.page.getByLabel('Filter').fill('')
+  await t.page.getByRole('searchbox').fill('')
 })

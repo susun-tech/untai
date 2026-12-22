@@ -1,5 +1,5 @@
 import type { Bead } from '@shared/types'
-import { MessageSquareIcon, OctagonMinusIcon } from 'lucide-react'
+import { CalendarIcon, MessageSquareIcon, OctagonMinusIcon } from 'lucide-react'
 import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import {
   Menu,
@@ -9,9 +9,10 @@ import {
   MenuGroupLabel,
   MenuItem
 } from '@renderer/components/ui-sdk/menu'
-import { STATUSES, initials, statusLabel } from '@renderer/lib/labels'
+import { STATUSES, dateLabel, initials, shortDateLabel, statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
+import { CLOSED, isOverdue } from './model'
 
 export function Facts({
   bead,
@@ -25,13 +26,25 @@ export function Facts({
     ...(bead.issue_type === 'task' ? [] : [bead.issue_type]),
     ...(bead.labels ?? [])
   ])
-  if (chips.size === 0 && blockers === 0 && !bead.comment_count && !bead.assignee) return null
+  const due = bead.status === CLOSED ? undefined : bead.due_at
+  const late = isOverdue(bead)
+  if (chips.size === 0 && blockers === 0 && !bead.comment_count && !bead.assignee && !due)
+    return null
   return (
     <>
       {[...chips].slice(0, 3).map((label) => (
         <Chip key={label}>{label}</Chip>
       ))}
       <span className="ml-auto flex shrink-0 items-center gap-2 text-[12px] text-muted">
+        {due && (
+          <span
+            title={`${late ? 'Overdue: ' : 'Due '}${dateLabel(due)}`}
+            className={cn('flex items-center gap-1', late && 'text-danger')}
+          >
+            <CalendarIcon aria-label={late ? 'Overdue' : 'Due'} className="size-3.5" />
+            {shortDateLabel(due)}
+          </span>
+        )}
         {blockers > 0 && (
           <span title={`Waiting on ${blockers}`} className="flex items-center gap-1 text-danger">
             <OctagonMinusIcon aria-label="Waiting on" className="size-3.5" />

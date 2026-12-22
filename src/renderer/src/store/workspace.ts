@@ -1,7 +1,7 @@
 import type { Bead, BeadChange, NewBead, Project } from '@shared/types'
 import { toast } from '@ui-sdk/react/toast'
 import { create } from 'zustand'
-import type { View } from '@renderer/features/board/model'
+import { NO_FILTERS, type Filters, type View } from '@renderer/features/board/model'
 
 export type Layout = 'board' | 'list' | 'hierarchy'
 
@@ -15,6 +15,7 @@ interface WorkspaceState {
   view: View
   layout: Layout
   query: string
+  filters: Filters
   selected: string | null
   // The open bead takes the whole space beside the sidebar.
   expanded: boolean
@@ -34,6 +35,7 @@ interface WorkspaceState {
   setDraft: (id: string, text: string) => void
   setLayout: (layout: Layout) => void
   setQuery: (query: string) => void
+  setFilters: (filters: Filters) => void
 }
 
 const EMPTY = {
@@ -44,6 +46,7 @@ const EMPTY = {
   error: null,
   view: { kind: 'active' } as View,
   query: '',
+  filters: NO_FILTERS,
   selected: null,
   expanded: false,
   drafts: {}
@@ -130,6 +133,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     setExpanded: (expanded) => set({ expanded }),
     setDraft: (id, text) => set((s) => ({ drafts: { ...s.drafts, [id]: text } })),
     setLayout: (layout) => set({ layout }),
-    setQuery: (query) => set({ query })
+    setQuery: (query) => set({ query }),
+    setFilters: (filters) => set({ filters })
   }
 })

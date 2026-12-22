@@ -26,4 +26,8 @@ const DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short'
 
 export const dateLabel = (iso: string): string => DATE.format(new Date(iso))
 
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+
+export const shortDateLabel = (iso: string): string => SHORT_DATE.format(new Date(iso))
+
 export const initials = (name: string): string => name.trim().slice(0, 2).toUpperCase()
