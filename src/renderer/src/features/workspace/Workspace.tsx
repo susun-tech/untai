@@ -23,7 +23,7 @@ import { useWorkspace } from '@renderer/store/workspace'
 const TITLES = { active: 'Active', ready: 'Ready to start', all: 'All beads' }
 
 // A click on one of these does something of its own, so it leaves the open bead alone.
-const CONTROLS = 'button, a, input, [role="treeitem"], aside, [role="alert"]'
+const CONTROLS = 'button, a, input, [role="treeitem"], aside, [role="alert"], [role="separator"]'
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.closest('input, textarea, select') !== null
@@ -121,7 +121,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         onNew={() => setDialog('new')}
         onSearch={() => setDialog('palette')}
       />
-      <div className="relative flex min-w-0 flex-1">
+      <div className="relative flex min-w-[620px] flex-1">
         <main inert={open !== undefined && expanded} className="flex min-w-0 flex-1 flex-col">
           <header className="flex h-11 shrink-0 items-center gap-2 px-4 app-drag">
             <h1 className="truncate font-semibold">{title}</h1>
