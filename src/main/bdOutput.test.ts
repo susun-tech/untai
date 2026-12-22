@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { Bead, BeadChange, BeadDetail, ChangedBead, Memory } from '@shared/types'
 import {
-  changeFlag,
+  changeFlags,
   changedBeads,
   changedMemories,
   checkedId,
   diffRows,
   failureMessage,
   fieldChanges,
+  inputOf,
   isAtLeast,
   parseVersion,
   replacedIn,
   sentOf,
   sharedTitles,
   syncResult,
-  type FullBead
+  type FullBead,
+  type TextChange
 } from './bdOutput'
 
 describe('bd version', () => {
@@ -52,16 +54,51 @@ describe('checkedId', () => {
   })
 })
 
-describe('changeFlag', () => {
+describe('changeFlags', () => {
   it('takes an assignee, whatever the name starts with, or nobody', () => {
-    expect(changeFlag({ field: 'assignee', value: 'Ana Lim' })).toBe('--assignee=Ana Lim')
-    expect(changeFlag({ field: 'assignee', value: '--db' })).toBe('--assignee=--db')
-    expect(changeFlag({ field: 'assignee', value: '' })).toBe('--assignee=')
+    expect(changeFlags({ field: 'assignee', value: 'Ana Lim' })).toEqual(['--assignee=Ana Lim'])
+    expect(changeFlags({ field: 'assignee', value: '--db' })).toEqual(['--assignee=--db'])
+    expect(changeFlags({ field: 'assignee', value: '' })).toEqual(['--assignee='])
   })
 
   it('takes a status or a priority', () => {
-    expect(changeFlag({ field: 'status', value: 'in_progress' })).toBe('--status=in_progress')
-    expect(changeFlag({ field: 'priority', value: 0 })).toBe('--priority=0')
+    expect(changeFlags({ field: 'status', value: 'in_progress' })).toEqual(['--status=in_progress'])
+    expect(changeFlags({ field: 'priority', value: 0 })).toEqual(['--priority=0'])
+  })
+
+  it('takes a title, and leaves a description for stdin', () => {
+    expect(changeFlags({ field: 'title', value: '--db "x", y', from: '' })).toEqual([
+      '--title=--db "x", y'
+    ])
+    expect(changeFlags({ field: 'description', value: 'Long', from: '' })).not.toContain('Long')
+  })
+
+  it('replaces or empties notes, which bd refuses unless told to', () => {
+    expect(changeFlags({ field: 'notes', value: '-x', from: 'y' })).toEqual([
+      '--notes=-x',
+      '--force'
+    ])
+    expect(changeFlags({ field: 'notes', value: '', from: 'y' })).toEqual(['--clear-notes'])
+  })
+
+  it('gives a design to stdin, and acceptance criteria as a flag', () => {
+    const design: TextChange = { field: 'design', value: 'Long', from: '' }
+    expect([changeFlags(design), inputOf(design)]).toEqual([['--design-file=-'], 'Long'])
+    const criteria: TextChange = { field: 'acceptance_criteria', value: '- [ ] a', from: '' }
+    expect([changeFlags(criteria), inputOf(criteria)]).toEqual([['--acceptance=- [ ] a'], ''])
+  })
+
+  it('sets a type, and a parent or none', () => {
+    expect(changeFlags({ field: 'issue_type', value: 'bug' })).toEqual(['--type=bug'])
+    expect(changeFlags({ field: 'parent', value: 'app-1.2' })).toEqual(['--parent=app-1.2'])
+    expect(changeFlags({ field: 'parent', value: '' })).toEqual(['--parent='])
+  })
+
+  it('quotes a label as CSV, so it stays one', () => {
+    expect(changeFlags({ field: 'label', value: 'a"b, c', on: true })).toEqual([
+      '--add-label="a""b, c"'
+    ])
+    expect(changeFlags({ field: 'label', value: 'ui', on: false })).toEqual(['--remove-label="ui"'])
   })
 
   it.each([
@@ -71,9 +108,18 @@ describe('changeFlag', () => {
     { field: 'assignee', value: 'two\nlines' },
     { field: 'assignee', value: null },
     { field: 'priority', value: 5 },
-    { field: 'priority', value: '1' }
+    { field: 'priority', value: '1' },
+    { field: 'title', value: ' ' },
+    { field: 'title', value: 'two\nlines' },
+    { field: 'description', value: null },
+    { field: 'notes', value: null },
+    { field: 'issue_type', value: '' },
+    { field: 'parent', value: '--db=x' },
+    { field: 'parent', value: null },
+    { field: 'label', value: '', on: true },
+    { field: 'label', value: ['ui'], on: true }
   ])('refuses $field $value', (change) => {
-    expect(() => changeFlag(change as unknown as BeadChange)).toThrow()
+    expect(() => changeFlags(change as unknown as BeadChange)).toThrow()
   })
 })
 

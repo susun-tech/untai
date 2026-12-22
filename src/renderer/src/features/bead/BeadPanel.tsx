@@ -1,8 +1,6 @@
 import type { Bead, BeadDetail } from '@shared/types'
 import { Maximize2Icon, Minimize2Icon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { PriorityMark, StatusMark } from '@renderer/components/marks'
 import { SidePanel } from '@renderer/components/SidePanel'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
@@ -13,11 +11,16 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui-sdk/select'
-import { openBlockers, type Index } from '@renderer/features/board/model'
-import { PRIORITIES, STATUSES, dateLabel, statusLabel } from '@renderer/lib/labels'
+import { choicesOf, openBlockers, type Index } from '@renderer/features/board/model'
+import { PRIORITIES, STATUSES, TYPES, dateLabel, statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
 import { AssigneePicker } from './AssigneePicker'
+import { EpicPicker } from './EpicPicker'
+import { LabelPicker } from './LabelPicker'
+import { Prose } from './Prose'
+import { Texts } from './Texts'
+import { Title } from './Title'
 
 // Beside the board rather than over it, so the board stays in reach while reading. Expanded, it
 // covers the board, which keeps its place underneath.
@@ -55,6 +58,13 @@ export function BeadPanel({
   }, [project, bead.id, revision])
 
   const statuses = [...new Set([...STATUSES, bead.status])]
+  // A project's own types are offered once something has them.
+  const types = [
+    ...new Set([
+      ...TYPES.map(({ value }) => value),
+      ...choicesOf([...index.byId.values()], 'type', []).map(({ value }) => value)
+    ])
+  ]
   const parent = bead.parent ? index.byId.get(bead.parent) : undefined
 
   return (
@@ -81,12 +91,20 @@ export function BeadPanel({
         </IconButton>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+      {/* Reaches a little under the header, or it would cut off the title field's ring. */}
+      <div className="-mt-1.5 min-h-0 flex-1 overflow-y-auto px-5 pt-1.5 pb-6">
         <div className={cn(expanded && 'mx-auto max-w-[760px] pt-4')}>
-          {parent && (
-            <BeadLink bead={parent} className="-ml-1.5 text-[12px] text-muted" onOpen={select} />
-          )}
-          <h1 className="text-[17px] leading-snug font-semibold select-text">{bead.title}</h1>
+          <div className="mb-1.5 flex min-h-6 items-center gap-0.5 empty:hidden">
+            {parent && (
+              <BeadLink
+                bead={parent}
+                className="-ml-1.5 min-w-0 text-[12px] text-muted"
+                onOpen={select}
+              />
+            )}
+            <EpicPicker bead={bead} index={index} />
+          </div>
+          <Title bead={bead} />
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Select
@@ -130,13 +148,31 @@ export function BeadPanel({
                 ))}
               </SelectContent>
             </Select>
+            <Select
+              value={bead.issue_type}
+              items={types.map((value) => ({ value, label: statusLabel(value) }))}
+              onValueChange={(value) => {
+                if (value && value !== bead.issue_type)
+                  void change(bead.id, { field: 'issue_type', value })
+              }}
+            >
+              <SelectTrigger aria-label="Type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {types.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {statusLabel(type)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <AssigneePicker bead={bead} />
           </div>
+          <LabelPicker bead={bead} />
           <p className="mt-3 text-[12px] text-muted">
             {[
-              statusLabel(bead.issue_type),
               ...(bead.created_by ? [`by ${bead.created_by}`] : []),
-              ...(bead.labels ?? []),
               `updated ${dateLabel(bead.updated_at)}`
             ].join(' · ')}
           </p>
@@ -150,11 +186,18 @@ export function BeadPanel({
           <Links title="Inside" beads={index.children.get(bead.id) ?? []} onOpen={select} />
           {detail && (
             <>
-              <Text title="Description" text={detail.description} />
-              <Text title="Acceptance criteria" text={detail.acceptance_criteria} />
-              <Text title="Design" text={detail.design} />
-              <Text title="Notes" text={detail.notes} />
-              <Text title="Why it was closed" text={detail.close_reason} />
+              <Texts
+                bead={detail}
+                onSaved={(field, text) =>
+                  setDetail((shown) => shown && { ...shown, [field]: text })
+                }
+              />
+              {detail.close_reason && (
+                <section className="mt-6">
+                  <h2 className="mb-1.5 font-medium">Why it was closed</h2>
+                  <Prose text={detail.close_reason} />
+                </section>
+              )}
               <Comments detail={detail} />
             </>
           )}
@@ -204,35 +247,6 @@ function Links({
       {beads.map((bead) => (
         <BeadLink key={bead.id} bead={bead} className="-ml-1.5 w-full" onOpen={onOpen} />
       ))}
-    </section>
-  )
-}
-
-function Prose({ text }: { text: string }): React.JSX.Element {
-  return (
-    <div className="prose-bead select-text">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noreferrer">
-              {children}
-            </a>
-          )
-        }}
-      >
-        {text}
-      </Markdown>
-    </div>
-  )
-}
-
-function Text({ title, text }: { title: string; text?: string }): React.JSX.Element | null {
-  if (!text) return null
-  return (
-    <section className="mt-6">
-      <h2 className="mb-1.5 font-medium">{title}</h2>
-      <Prose text={text} />
     </section>
   )
 }

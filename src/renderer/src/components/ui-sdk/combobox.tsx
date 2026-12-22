@@ -10,11 +10,19 @@ import {
   ComboboxItem as ComboboxItemPart,
   ComboboxItemIndicator,
   ComboboxList as ComboboxListPart,
-  ComboboxTrigger
+  ComboboxTrigger as ComboboxTriggerPart
 } from '@ui-sdk/react/combobox'
 import { CheckIcon, SearchIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@renderer/lib/utils'
+
+// A press doesn't focus the trigger by itself, and closing gives the focus back to whatever had it
+// before: the last card, say, rather than this button.
+function ComboboxTrigger(props: ComponentProps<typeof ComboboxTriggerPart>): React.JSX.Element {
+  return (
+    <ComboboxTriggerPart onPointerDownCapture={(event) => event.currentTarget.focus()} {...props} />
+  )
+}
 
 function ComboboxContent({
   className,

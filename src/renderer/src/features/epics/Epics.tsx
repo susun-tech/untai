@@ -35,8 +35,8 @@ export function Epics({
   loose: Progress | null
   searching: boolean
 }): React.JSX.Element {
-  const sort = useSorting((s) => s.sorts.overview)
-  const setSort = useSorting((s) => s.setSort)
+  const sort = useSorting((s) => s.epics)
+  const setSort = useSorting((s) => s.setEpicSort)
   const [withClosed, setWithClosed] = useState(false)
   const open = epics.filter((epic) => epic.bead.status !== CLOSED)
   const closed = epics.length - open.length
@@ -60,7 +60,7 @@ export function Epics({
                   <button
                     type="button"
                     onClick={() =>
-                      setSort('overview', {
+                      setSort({
                         by,
                         descending: current ? !sort.descending : by === 'completion'
                       })

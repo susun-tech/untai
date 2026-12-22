@@ -28,12 +28,11 @@ test.afterAll(async () => {
   ledger?.remove()
 })
 
-test('epics sort by completion in the overview and the sidebar, and stay that way', async () => {
+test('epics sort by completion, and stay that way', async () => {
   const { page } = t
   const main = page.getByRole('main')
   const nav = page.getByRole('navigation', { name: 'Project' })
   const rows = main.locator('tbody tr')
-  const listed = nav.getByRole('button', { name: /^\d of \d closed/ })
   const completion = main.getByRole('columnheader', { name: 'Completion' })
 
   await nav.getByRole('button', { name: /^All epics/ }).click()
@@ -43,15 +42,8 @@ test('epics sort by completion in the overview and the sidebar, and stay that wa
   await expect(rows).toHaveText([/Started/, /Half/, /Finished/, /Empty/])
   await expect(completion).toHaveAttribute('aria-sort', 'ascending')
 
-  await expect(listed).toHaveText([/Half/, /Started/, /Empty/, /Finished/])
-  await nav.getByRole('button', { name: /^Sort epics/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Most complete' }).click()
-  await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(listed).toHaveText([/Finished/, /Half/, /Started/, /Empty/])
-
   await page.reload()
   await chooseFolder(t, ledger.path)
-  await expect(listed).toHaveText([/Finished/, /Half/, /Started/, /Empty/])
   await nav.getByRole('button', { name: /^All epics/ }).click()
   await expect(rows).toHaveText([/Started/, /Half/, /Finished/, /Empty/])
 
@@ -71,7 +63,6 @@ test('beads with no epic have a row of their own, always last', async () => {
   const rows = main.locator('tbody tr')
   await nav.getByRole('button', { name: /^All epics/ }).click()
   await expect(rows).toHaveCount(4)
-  await expect(nav.getByRole('button', { name: /No epic/ })).toHaveCount(0)
 
   const alone = ledger.add('Alone')
   ledger.add('Under alone', `--parent=${alone}`)
@@ -86,7 +77,10 @@ test('beads with no epic have a row of their own, always last', async () => {
   await expect(main.getByRole('heading', { name: 'No epic', exact: true })).toBeVisible()
   await expect(main.getByText('0 of 2 closed')).toBeVisible()
   await expect(main.locator('[data-bead]')).toHaveCount(2)
-  await expect(nav.getByRole('button', { name: /No epic/ })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('button', { name: /^All epics/ })).toHaveAttribute(
+    'aria-current',
+    'page'
+  )
 })
 
 test('the Epic filter finds every epic, in each layout', async () => {
@@ -100,7 +94,7 @@ test('the Epic filter finds every epic, in each layout', async () => {
     .click()
   await main.getByRole('button', { name: 'Board', exact: true }).click()
 
-  // Until they are asked for, the top-level epics are only in the sidebar.
+  // Until they are asked for, the top-level epics are only in All epics.
   await expect(cards.filter({ hasText: 'Half one' })).toBeVisible()
   await expect(cards.filter({ hasText: 'Empty' })).toHaveCount(0)
   await main.getByRole('button', { name: 'Filter', exact: true }).click()

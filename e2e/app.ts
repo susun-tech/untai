@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
-import type { Bead } from '@shared/types'
+import type { Bead, BeadDetail } from '@shared/types'
 
 const ROOT = resolve(__dirname, '..')
 
@@ -29,7 +29,7 @@ export class Ledger {
     rmSync(this.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
 
-  get(id: string): Bead & { description?: string; comments?: { text: string }[] } {
+  get(id: string): BeadDetail {
     return JSON.parse(this.bd('show', id, '--json', '--include-comments', '--readonly'))[0]
   }
 }

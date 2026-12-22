@@ -4,10 +4,12 @@ import type {
   BeadDetail,
   ChangedBead,
   FieldChange,
+  LongText,
   Memory,
   Replaced,
   SyncReport,
-  SyncResult
+  SyncResult,
+  TextField
 } from '@shared/types'
 
 export const MIN_BD = '1.4.0'
@@ -77,9 +79,9 @@ export function diffRows(stdout: string): DiffRow[] {
 
 const COMPARED = ['title', 'status', 'priority', 'assignee', 'issue_type', 'due_at'] as const
 
-const TEXTS = ['description', 'design', 'acceptance_criteria', 'notes'] as const
+const TEXTS: readonly LongText[] = ['description', 'design', 'acceptance_criteria', 'notes']
 
-type Fields = Pick<BeadDetail, (typeof COMPARED)[number] | (typeof TEXTS)[number]>
+type Fields = Pick<BeadDetail, (typeof COMPARED)[number] | LongText>
 
 export function fieldChanges(before: Fields, now: Fields): FieldChange[] {
   const differs = (field: keyof Fields): boolean => (before[field] ?? '') !== (now[field] ?? '')
@@ -191,15 +193,46 @@ export function checkedId(id: string): string {
 // Any name, on one line.
 const ASSIGNEE = /^\P{Cc}{0,200}$/u
 
-const STATUS = /^[a-z0-9][a-z0-9_-]*$/i
+// A status or a type.
+const NAME = /^[a-z0-9][a-z0-9_-]*$/i
+
+// One line, with something on it. bd says itself when one is too long.
+const LINE = /^(?=.*\S)\P{Cc}+$/u
+
+export type TextChange = Extract<BeadChange, { field: TextField }>
+
+export const isText = (change: BeadChange): change is TextChange =>
+  change.field === 'title' || TEXTS.some((field) => field === change.field)
+
+export const inputOf = ({ field, value }: TextChange): string =>
+  field === 'description' || field === 'design' ? value : ''
 
 // Checked here as well as by its type: it comes from the renderer, and must not name another flag.
-export function changeFlag({ field, value }: BeadChange): string {
-  if (field === 'status' && typeof value === 'string' && STATUS.test(value))
-    return `--status=${value}`
+// A description and a design are only checked, since `inputOf` gives their text to bd on stdin.
+export function changeFlags(change: BeadChange): string[] {
+  const { field, value } = change
+  if (field === 'status' && typeof value === 'string' && NAME.test(value))
+    return [`--status=${value}`]
+  if (field === 'issue_type' && typeof value === 'string' && NAME.test(value))
+    return [`--type=${value}`]
+  if (field === 'parent' && typeof value === 'string')
+    return [`--parent=${value && checkedId(value)}`]
   if (field === 'priority' && Number.isInteger(value) && value >= 0 && value <= 4)
-    return `--priority=${value}`
+    return [`--priority=${value}`]
   if (field === 'assignee' && typeof value === 'string' && ASSIGNEE.test(value))
-    return `--assignee=${value}`
+    return [`--assignee=${value}`]
+  if (field === 'title' && typeof value === 'string' && LINE.test(value))
+    return [`--title=${value}`]
+  if (field === 'description' && typeof value === 'string')
+    return ['--body-file=-', '--allow-empty-description']
+  if (field === 'design' && typeof value === 'string') return ['--design-file=-']
+  // bd takes these two only as a flag.
+  if (field === 'acceptance_criteria' && typeof value === 'string') return [`--acceptance=${value}`]
+  // bd won't replace notes unless it is told to, or empty them this way.
+  if (field === 'notes' && typeof value === 'string')
+    return value ? [`--notes=${value}`, '--force'] : ['--clear-notes']
+  // bd reads labels as a row of CSV, where a comma would make two and a bare quote is an error.
+  if (field === 'label' && typeof value === 'string' && LINE.test(value))
+    return [`--${change.on ? 'add' : 'remove'}-label="${value.replaceAll('"', '""')}"`]
   throw new Error('Not a change Untai can make.')
 }

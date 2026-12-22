@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { TYPES, agoLabel, changeLabel, dateLabel, statusLabel } from './labels'
+import { TYPES, agoLabel, changeLabel, dateLabel, statusLabel, undoneLabel } from './labels'
 
 it('names a status or a type bd has and Untai does not list', () => {
   expect(statusLabel('in_progress')).toBe('In progress')
@@ -12,6 +12,19 @@ it('says what a change did', () => {
   expect(changeLabel({ field: 'assignee', value: 'Dewi' })).toBe('Assigned to Dewi')
   expect(changeLabel({ field: 'assignee', value: '' })).toBe('Unassigned')
   expect(changeLabel({ field: 'priority', value: 0 })).toBe('Priority set to P0 Critical')
+  expect(changeLabel({ field: 'label', value: 'ui', on: true })).toBe('Label “ui” added')
+  expect(changeLabel({ field: 'title', value: 'B', from: 'A' })).toBe('Title changed')
+  expect(changeLabel({ field: 'issue_type', value: 'bug' })).toBe('Type set to Bug')
+  expect(changeLabel({ field: 'parent', value: 'a' }, () => 'Billing')).toBe('Put in “Billing”')
+  expect(changeLabel({ field: 'parent', value: '' })).toBe('No longer in an epic')
+})
+
+it('says what an undo did', () => {
+  expect(undoneLabel({ field: 'acceptance_criteria', value: 'A', from: 'B' })).toBe(
+    'Undone. Acceptance criteria put back'
+  )
+  expect(undoneLabel({ field: 'title', value: 'A', from: 'B' })).toBe('Undone. Title put back')
+  expect(undoneLabel({ field: 'label', value: 'ui', on: false })).toBe('Undone. Label “ui” removed')
 })
 
 it('says how long ago something was, then its date after a month', () => {

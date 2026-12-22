@@ -9,7 +9,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.png">
-  <img src="docs/images/board-light.png" alt="Untai showing a shop's beads as a board: Open, In progress, Blocked and Closed columns of cards, with the views and the epics' progress in the sidebar">
+  <img src="docs/images/board-light.png" alt="Untai showing a shop's beads as a board: Open, In progress, Blocked and Closed columns of cards, with the views in the sidebar">
 </picture>
 
 ## What "untai" means
@@ -23,6 +23,7 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 - Drag a card to another column to change its status, or move it with **Shift** and an arrow key.
 - The same beads as a list, with who wrote each one, who has it and when it changed, or as a tree of what is inside what.
 - Filter by priority, type, label, assignee or what is overdue, and sort by priority, date or title.
+- **Mine** is what is assigned to you, by the name bd uses for you or one you pick. **Due soon** is what is late or due within a week.
 - **⌘K** finds any bead, and **C** writes a new one.
 - Every change can be undone, from its notice or with **⌘Z**.
 - A change made in a terminal, or by an AI agent, shows up by itself.
@@ -36,11 +37,13 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/bead-dark.png">
-  <img src="docs/images/bead-light.png" alt="An open bead beside the board: its status, priority and assignee, a description with a list, and a comment">
+  <img src="docs/images/bead-light.png" alt="An open bead beside the board: its status, priority, type and assignee, a description with a list, and a comment">
 </picture>
 
 - Read a bead's description and comments next to the board, or expand it to the whole window.
-- Change its status, priority or assignee, and add a comment. One you're still writing is kept if you close the bead.
+- Edit its title, description, acceptance criteria, design and notes, and add a comment. Anything longer than a title that you're still writing is kept if you close the bead.
+- Change its status, priority, type, assignee, labels or epic.
+- If someone else changes a text while you're editing it, you see theirs before yours replaces it.
 
 ### Epics
 

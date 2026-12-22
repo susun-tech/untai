@@ -18,6 +18,8 @@ export interface Api {
     open: (path: string) => Promise<Project>
     // Takes it off the list; the project itself isn't touched.
     forget: (path: string) => Promise<void>
+    // The name bd writes as from this computer.
+    me: (path: string) => Promise<string>
   }
   beads: {
     load: (project: string) => Promise<ProjectData>

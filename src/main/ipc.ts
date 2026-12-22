@@ -1,7 +1,7 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { IpcResult } from '@shared/api'
 import type { BeadChange, NewBead, Project } from '@shared/types'
-import { change, comment, create, load, memories, show, sync, unsent } from './bd'
+import { change, comment, create, load, me, memories, show, sync, unsent } from './bd'
 import { forgetProject, knownProject, listProjects, openProject } from './projects'
 import { watchProject } from './watch'
 
@@ -38,6 +38,7 @@ export function registerIpc(): void {
   })
   handle('projects:open', (event, path: string) => open(event, knownProject(path)))
   handle('projects:forget', (_event, path: string) => forgetProject(path))
+  handle('projects:me', (_event, path: string) => me(knownProject(path)))
 
   handle('beads:load', (_event, project: string) => load(knownProject(project)))
   handle('beads:show', (_event, project: string, id: string) => show(knownProject(project), id))

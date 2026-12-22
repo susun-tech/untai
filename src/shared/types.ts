@@ -46,6 +46,8 @@ export interface BeadDetail extends Omit<Bead, 'dependencies'> {
   design?: string
   acceptance_criteria?: string
   notes?: string
+  // Changes with every write to the bead.
+  revision?: string
   comments?: Comment[]
   dependencies?: (Pick<Bead, 'id' | 'title' | 'status'> & { dependency_type: string })[]
 }
@@ -110,8 +112,18 @@ export interface ChangedBead {
 export type Unsent =
   { status: 'compared'; beads: ChangedBead[] } | { status: 'no-remote' | 'never' }
 
-// An empty assignee is nobody. A reason goes with closing.
+export type LongText = 'description' | 'acceptance_criteria' | 'design' | 'notes'
+
+export type TextField = 'title' | LongText
+
+// An empty assignee is nobody, and an empty parent none. A reason goes with closing. Text says what it replaces (`from`), and
+// isn't saved over anything else. A label is put on or taken off by itself, so two people changing
+// a bead's labels at once keep both changes.
 export type BeadChange =
   | { field: 'status'; value: string; reason?: string }
   | { field: 'assignee'; value: string }
   | { field: 'priority'; value: number }
+  | { field: 'issue_type'; value: string }
+  | { field: 'parent'; value: string }
+  | { field: TextField; value: string; from: string }
+  | { field: 'label'; value: string; on: boolean }

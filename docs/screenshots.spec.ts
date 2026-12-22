@@ -200,7 +200,7 @@ test.afterAll(async () => {
 test('the README’s screenshots', async () => {
   test.setTimeout(240_000)
   fill()
-  t = await launch()
+  t = await launch({ BEADS_ACTOR: 'Aisyah' })
   await t.app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setContentSize(1280, 800)
   )

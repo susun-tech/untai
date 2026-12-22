@@ -12,7 +12,8 @@ const api: Api = {
     list: () => invoke('projects:list'),
     choose: () => invoke('projects:choose'),
     open: (path) => invoke('projects:open', path),
-    forget: (path) => invoke('projects:forget', path)
+    forget: (path) => invoke('projects:forget', path),
+    me: (path) => invoke('projects:me', path)
   },
   beads: {
     load: (project) => invoke('beads:load', project),

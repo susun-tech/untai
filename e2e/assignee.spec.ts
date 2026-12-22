@@ -28,6 +28,10 @@ test('a bead is assigned, to someone new too, and unassigned', async () => {
 
   await page.locator(`[data-bead="${free}"]`).click()
   await expect(picker).toHaveText('Unassigned')
+  // Closed without choosing, the focus goes to the button and not back to the card.
+  await picker.click()
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeFocused()
   await picker.click()
   await page.getByRole('option', { name: 'Dewi' }).click()
   await expect(picker).toHaveText('Dewi')

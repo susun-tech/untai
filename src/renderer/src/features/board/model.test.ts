@@ -8,8 +8,10 @@ import {
   columnsOf,
   indexBeads,
   matches,
+  isDueSoon,
   isOverdue,
   openBlockers,
+  parentsFor,
   passes,
   peopleIn,
   percentOf,
@@ -70,7 +72,7 @@ describe('epics', () => {
     expect(ids(beadsIn({ kind: 'loose' }, some, index, NONE))).toEqual(['alone', 'under', 'lost'])
   })
 
-  it('whose parent is missing still show in the sidebar', () => {
+  it('whose parent is missing are still listed', () => {
     expect(
       indexBeads([bead('x', { issue_type: 'epic', parent: 'gone' })]).epics.map((e) => e.bead.id)
     ).toEqual(['x'])
@@ -119,7 +121,7 @@ describe('sortEpics', () => {
 describe('beadsIn', () => {
   const index = indexBeads(beads)
 
-  it('leaves top-level epics to the sidebar, and keeps epics inside them', () => {
+  it('leaves top-level epics to All epics, and keeps epics inside them', () => {
     expect(ids(beadsIn({ kind: 'all' }, beads, index, NONE))).toEqual([
       'e.1',
       'e.2',
@@ -132,6 +134,29 @@ describe('beadsIn', () => {
     expect(ids(beadsIn({ kind: 'active' }, beads, index, NONE))).not.toContain('e.1')
     expect(ids(beadsIn({ kind: 'ready' }, beads, index, new Set(['loose'])))).toEqual(['loose'])
   })
+})
+
+it('Mine has the open beads of one name, epics too, and nothing without a name', () => {
+  const all = [
+    bead('a', { assignee: 'Dewi' }),
+    bead('b', { assignee: 'Dewi', issue_type: 'epic' }),
+    bead('c', { assignee: 'Dewi', status: 'closed' }),
+    bead('d', { assignee: 'dewi-dev' }),
+    bead('e')
+  ]
+  const mine = (me: string): string[] =>
+    ids(beadsIn({ kind: 'mine' }, all, indexBeads(all), NONE, { me }))
+  expect(mine('Dewi')).toEqual(['a', 'b'])
+  expect(mine('')).toEqual([])
+})
+
+it('due soon is a week from today or earlier, until it closes', () => {
+  const now = new Date(2026, 5, 10, 18)
+  const due = (day: number, status = 'open'): boolean =>
+    isDueSoon(bead('a', { due_at: new Date(2026, 5, day, 9).toISOString(), status }), now)
+  expect([due(1), due(10), due(17), due(18)]).toEqual([true, true, true, false])
+  expect(due(1, 'closed')).toBe(false)
+  expect(isDueSoon(bead('a'), now)).toBe(false)
 })
 
 describe('columnsOf', () => {
@@ -156,6 +181,23 @@ describe('columnsOf', () => {
     expect(ids(open.beads)).toEqual(['high', 'low'])
     expect(ids(closed.beads)).toEqual(['new', 'old'])
   })
+})
+
+it('parentsFor offers the open epics that would not make a loop, and the parent it has', () => {
+  const all = [
+    ...beads,
+    bead('other', { issue_type: 'epic' }),
+    bead('done', { issue_type: 'epic', status: 'closed' }),
+    bead('in-done', { parent: 'done' }),
+    bead('in-task', { parent: 'loose' })
+  ]
+  const index = indexBeads(all)
+  const offered = (id: string): string[] => ids(parentsFor(index.byId.get(id)!, index))
+  expect(offered('loose')).toEqual(['e', 'e.2', 'other'])
+  expect(offered('e')).toEqual(['other'])
+  expect(offered('e.2')).toEqual(['e', 'other'])
+  expect(offered('in-done')).toEqual(['done', 'e', 'e.2', 'other'])
+  expect(offered('in-task')).toEqual(['e', 'e.2', 'loose', 'other'])
 })
 
 it('openBlockers ignores closed blockers and parents', () => {

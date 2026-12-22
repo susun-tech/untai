@@ -17,20 +17,23 @@ import type {
 } from '@shared/types'
 import {
   MIN_BD,
-  changeFlag,
+  changeFlags,
   changedBeads,
   changedMemories,
   checkedId,
   diffRows,
   failureMessage,
   fieldChanges,
+  inputOf,
   isAtLeast,
+  isText,
   parseVersion,
   replacedIn,
   sentOf,
   sharedTitles,
   syncResult,
-  type FullBead
+  type FullBead,
+  type TextChange
 } from './bdOutput'
 import { inTurn, sharing } from './turns'
 
@@ -145,6 +148,23 @@ export function where(folder: string): Promise<{ path: string; prefix: string }>
   return read(folder, ['where'])
 }
 
+// The name bd gives whoever writes from here, found the way bd does: it has no command that says.
+export async function me(project: string): Promise<string> {
+  const { BEADS_ACTOR, BD_ACTOR, USER = '' } = process.env
+  const set = async (): Promise<string> =>
+    (await read<{ value: string }>(project, ['config', 'get', 'actor'])).value
+  return BEADS_ACTOR || BD_ACTOR || (await set()) || (await gitName(project)) || USER
+}
+
+function gitName(cwd: string): Promise<string> {
+  const env = { ...process.env, PATH: PATHS.join(delimiter) }
+  return new Promise((resolve) => {
+    execFile('git', ['config', 'user.name'], { cwd, env, timeout: 10_000 }, (error, stdout) =>
+      resolve(error ? '' : stdout.trim())
+    )
+  })
+}
+
 // Asked for after every write and whenever bd reports one, so a burst of changes would pile up.
 export const load = sharing(async (project): Promise<ProjectData> => {
   const beads = await read<Bead[] | null>(project, ['list', '--all', '--brief', '--limit=0'])
@@ -192,7 +212,19 @@ export async function change(project: string, id: string, to: BeadChange): Promi
       ['close', checkedId(id), ...(to.reason ? ['--reason-file=-'] : [])],
       to.reason
     )
-  else await write(project, ['update', checkedId(id), changeFlag(to)])
+  else if (isText(to)) await rewrite(project, id, to)
+  else await write(project, ['update', checkedId(id), ...changeFlags(to)])
+}
+
+// Reads the text first, and the revision has bd refuse if the bead changes between the two.
+async function rewrite(project: string, id: string, to: TextChange): Promise<void> {
+  const args = ['update', checkedId(id), ...changeFlags(to), '--json']
+  await written(project, async () => {
+    const [now] = await readNow<BeadDetail[]>(project, ['show', checkedId(id)])
+    if ((now[to.field] ?? '') !== to.from) throw new Error('The text has changed since.')
+    const guard = now.revision ? [`--if-revision=${now.revision}`] : []
+    await exec(project, [...args, ...guard], 0, inputOf(to))
+  })
 }
 
 export async function comment(project: string, id: string, text: string): Promise<void> {

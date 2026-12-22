@@ -2,7 +2,7 @@ import type { Bead } from '@shared/types'
 
 // Loose beads are the ones with no epic above them.
 export type View =
-  | { kind: 'all' | 'active' | 'ready' | 'epics' | 'loose' | 'memories' | 'syncs' }
+  | { kind: 'all' | 'active' | 'ready' | 'mine' | 'due' | 'epics' | 'loose' | 'memories' | 'syncs' }
   | { kind: 'epic'; id: string }
 
 export const CLOSED = 'closed'
@@ -27,7 +27,7 @@ export interface Index {
   children: Map<string, Bead[]>
   // For every bead with something under it, counted at any depth.
   progress: Map<string, Progress>
-  // The epics with nothing above them, which the sidebar lists. An epic inside another is a card.
+  // The epics with nothing above them, which All epics lists. An epic inside another is a card.
   epics: Epic[]
   loose: Bead[]
 }
@@ -137,6 +137,14 @@ export function isOverdue({ due_at, status }: Bead, now = new Date()): boolean {
   return new Date(due_at).setHours(0, 0, 0, 0) < new Date(now).setHours(0, 0, 0, 0)
 }
 
+// Late, or due within a week.
+export function isDueSoon({ due_at, status }: Bead, now = new Date()): boolean {
+  if (!due_at || status === CLOSED) return false
+  const last = new Date(now)
+  last.setDate(last.getDate() + 7)
+  return new Date(due_at).setHours(0, 0, 0, 0) <= last.setHours(0, 0, 0, 0)
+}
+
 export const FILTER_FIELDS = ['priority', 'type', 'assignee', 'label'] as const
 export type FilterField = (typeof FILTER_FIELDS)[number]
 export type Filters = Record<FilterField, string[]> & { overdue: boolean }
@@ -203,21 +211,43 @@ export function peopleIn(beads: Bead[]): Choice[] {
     .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
 }
 
+// By name, so ticking one doesn't move it.
+export const labelsIn = (beads: Bead[]): Choice[] =>
+  choicesOf(beads, 'label', []).filter(({ value }) => value !== NONE)
+
+// `me` is the name whose beads are Mine.
 export function beadsIn(
   view: View,
   beads: Bead[],
   { byId, children, loose }: Index,
   ready: ReadonlySet<string>,
-  withTopEpics = false
+  { me = '', withTopEpics = false } = {}
 ): Bead[] {
   if (view.kind === 'epic') return descendants(view.id, children)
   if (['epics', 'memories', 'syncs'].includes(view.kind)) return []
   if (view.kind === 'loose') return loose
+  // All epics says neither who has an epic nor when it is due, so these two keep the epics.
+  if (view.kind === 'mine')
+    return beads.filter(({ assignee, status }) => me && assignee === me && status !== CLOSED)
+  if (view.kind === 'due') return beads.filter((bead) => isDueSoon(bead))
   return beads.filter((bead) => {
     if (!withTopEpics && isTopEpic(bead, byId)) return false
     if (view.kind === 'ready') return ready.has(bead.id)
     return view.kind === 'all' || bead.status !== CLOSED
   })
+}
+
+// The epics a bead can go in, by title: not itself or one inside it, which would make a loop. The
+// parent it has is among them, whatever it is.
+export function parentsFor({ id, parent }: Bead, { byId, children }: Index): Bead[] {
+  const inside = new Set([id, ...descendants(id, children).map((bead) => bead.id)])
+  return [...byId.values()]
+    .filter(
+      (bead) =>
+        bead.id === parent ||
+        (bead.issue_type === 'epic' && bead.status !== CLOSED && !inside.has(bead.id))
+    )
+    .sort((a, b) => a.title.localeCompare(b.title))
 }
 
 export interface Column {

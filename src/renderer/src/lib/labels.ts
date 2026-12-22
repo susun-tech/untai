@@ -24,11 +24,23 @@ export function statusLabel(status: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export function changeLabel({ field, value }: BeadChange): string {
+// `titleOf` names the bead a parent's id stands for.
+export function changeLabel(change: BeadChange, titleOf = (id: string): string => id): string {
+  const { field, value } = change
   if (field === 'status') return `Moved to ${statusLabel(value)}`
   if (field === 'assignee') return value ? `Assigned to ${value}` : 'Unassigned'
-  return `Priority set to ${PRIORITIES[value]?.label ?? value}`
+  if (field === 'label') return `Label “${value}” ${change.on ? 'added' : 'removed'}`
+  if (field === 'issue_type') return `Type set to ${statusLabel(value)}`
+  if (field === 'parent') return value ? `Put in “${titleOf(value)}”` : 'No longer in an epic'
+  if (field === 'priority') return `Priority set to ${PRIORITIES[value]?.label ?? value}`
+  return `${fieldLabel(field)} changed`
 }
+
+// `back` is the change that undid it.
+export const undoneLabel = (back: BeadChange, titleOf?: (id: string) => string): string =>
+  'from' in back
+    ? `Undone. ${fieldLabel(back.field)} put back`
+    : `Undone. ${changeLabel(back, titleOf)}`
 
 const FIELDS: Record<string, string> = {
   issue_type: 'Type',
@@ -36,7 +48,7 @@ const FIELDS: Record<string, string> = {
   due_at: 'Due'
 }
 
-const fieldLabel = (field: string): string => FIELDS[field] ?? statusLabel(field)
+export const fieldLabel = (field: string): string => FIELDS[field] ?? statusLabel(field)
 
 function valueLabel(field: string, value: string | number | undefined): string {
   if (field === 'priority') return `P${value ?? 0}`

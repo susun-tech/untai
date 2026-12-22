@@ -27,15 +27,19 @@ import { Memories } from '@renderer/features/memories/Memories'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
+import { useIdentity } from '@renderer/store/identity'
 import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Breadcrumb } from './Breadcrumb'
 import { SyncButton, UnsentChanges } from './Sync'
 import { SyncHistory } from './SyncHistory'
+import { WhoPicker } from './WhoPicker'
 
 const TITLES = {
   active: 'Active',
   ready: 'Ready to start',
+  mine: 'Mine',
+  due: 'Due soon',
   all: 'All beads',
   epics: 'All epics',
   loose: NO_EPIC,
@@ -53,6 +57,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const { beads, ready, loading, loaded, error, view, layout, query, filters, selected, expanded } =
     useWorkspace()
   const sort = useSorting((s) => s.beads)
+  const own = useWorkspace((s) => s.me)
+  const me = useIdentity((s) => s.names[project.path]) ?? own
   const { load, select, setExpanded, setLayout, undo } = useWorkspace.getState()
   const [dialog, setDialog] = useState<'new' | 'palette' | null>(null)
 
@@ -111,12 +117,15 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const index = useMemo(() => indexBeads(beads), [beads])
   const search = useDeferredValue(query.trim())
   const narrowed = search !== '' || isFiltering(filters)
-  const inView = useMemo(() => beadsIn(view, beads, index, ready), [view, beads, index, ready])
-  const withEpics = useMemo(
-    () => beadsIn(view, beads, index, ready, true),
-    [view, beads, index, ready]
+  const inView = useMemo(
+    () => beadsIn(view, beads, index, ready, { me }),
+    [view, beads, index, ready, me]
   )
-  // The board and the list leave the top-level epics to the sidebar, unless they are asked for.
+  const withEpics = useMemo(
+    () => beadsIn(view, beads, index, ready, { me, withTopEpics: true }),
+    [view, beads, index, ready, me]
+  )
+  // The board and the list leave the top-level epics to All epics, unless they are asked for.
   const listed = layout === 'hierarchy' || filters.type.includes('epic') ? withEpics : inView
   const shown = useMemo(
     () => listed.filter((bead) => matches(bead, search) && passes(bead, filters)),
@@ -133,10 +142,12 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     () => ({
       active: beadsIn({ kind: 'active' }, beads, index, ready).length,
       ready: beadsIn({ kind: 'ready' }, beads, index, ready).length,
+      mine: beadsIn({ kind: 'mine' }, beads, index, ready, { me }).length,
+      due: beadsIn({ kind: 'due' }, beads, index, ready).length,
       all: beadsIn({ kind: 'all' }, beads, index, ready).length,
       epics: index.epics.filter(({ bead }) => bead.status !== CLOSED).length
     }),
-    [beads, index, ready]
+    [beads, index, ready, me]
   )
 
   const epic = view.kind === 'epic' ? index.byId.get(view.id) : undefined
@@ -168,8 +179,6 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     >
       <Sidebar
         project={project}
-        epics={index.epics}
-        loose={loose}
         counts={counts}
         onNew={() => setDialog('new')}
         onSearch={() => setDialog('palette')}
@@ -183,6 +192,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           <div className="@container shrink-0">
             <header className="flex h-11 items-center gap-2 px-4 app-drag">
               <Breadcrumb project={project} title={title} inEpics={inEpics} />
+              {view.kind === 'mine' && <WhoPicker project={project.path} name={me} />}
               {epic && (
                 <IconButton
                   label="About this epic"
@@ -193,7 +203,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                 </IconButton>
               )}
               {loaded && (
-                <span className="ml-1 truncate text-[12px] text-muted tabular-nums @max-xl:hidden">
+                <span className="ml-1 shrink-[99] truncate text-[12px] text-muted tabular-nums @max-xl:hidden">
                   {summary}
                   {late > 0 && (
                     <>
@@ -276,7 +286,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                   columns={columns}
                   index={index}
                   epicId={epic?.id ?? null}
-                  hidesClosed={view.kind === 'active' || view.kind === 'ready'}
+                  hidesClosed={['active', 'ready', 'mine', 'due'].includes(view.kind)}
                 />
               ) : layout === 'hierarchy' ? (
                 <Hierarchy

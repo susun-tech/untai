@@ -72,7 +72,7 @@ export function Facts({
   )
 }
 
-function Chip({ children }: { children: string }): React.JSX.Element {
+export function Chip({ children }: { children: string }): React.JSX.Element {
   return (
     <span className="max-w-28 truncate rounded-[4px] bg-ink/7 px-1.5 text-[11px] leading-[18px] text-muted">
       {children}

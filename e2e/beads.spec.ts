@@ -32,11 +32,12 @@ test('a change made in a terminal shows up by itself', async () => {
   await expect(card(model)).toContainText('Schedule model and migration')
 })
 
-test('an epic in the sidebar shows only what is inside it', async () => {
+test('an epic shows only what is inside it', async () => {
   await t.page
     .getByRole('navigation', { name: 'Project' })
-    .getByRole('button', { name: 'Recurring invoices' })
+    .getByRole('button', { name: /^All epics/ })
     .click()
+  await t.page.getByRole('row').getByRole('button', { name: 'Recurring invoices' }).click()
   await expect(t.page.getByRole('heading', { name: 'Recurring invoices' })).toBeVisible()
   await expect(card(picker)).toBeVisible()
   await expect(card(webhook)).toHaveCount(0)
