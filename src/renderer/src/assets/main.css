@@ -24,32 +24,39 @@
 @layer base {
   :root {
     color-scheme: light dark;
-    --canvas: #f3f5f4;
+    --canvas: #f5f3f0;
     --surface: #ffffff;
-    --sunken: #e9edeb;
-    --line: #d5dbd8;
-    --ink: #18201e;
-    --muted: #5a6662;
-    --accent: #17705f;
+    --sunken: #ebe8e3;
+    --line: #dad5ce;
+    --ink: #1e2a30;
+    --muted: #586369;
+    --accent: #a64f2a;
     --on-accent: #ffffff;
-    --danger: #b3261e;
-    --warm: #8f5400;
+    --danger: #b0123f;
+    --warm: #7d5600;
     --ok: #23734a;
+    /* The logo. */
+    --bead: #263740;
+    --bead-lit: #c0693f;
+    --cord: #8695a0;
   }
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --canvas: #131716;
-      --surface: #1c2220;
-      --sunken: #171c1a;
-      --line: #2d3532;
-      --ink: #e6ebe9;
-      --muted: #95a19c;
-      --accent: #7fcbb9;
-      --on-accent: #0d1f1b;
-      --danger: #f08b81;
-      --warm: #eab566;
+      --canvas: #151b1f;
+      --surface: #1e262b;
+      --sunken: #191f24;
+      --line: #2f393f;
+      --ink: #ede9e3;
+      --muted: #98a3a9;
+      --accent: #e8986f;
+      --on-accent: #24140c;
+      --danger: #ff7a93;
+      --warm: #e6c35c;
       --ok: #7cc79a;
+      --bead: #f3eee8;
+      --bead-lit: #e08a60;
+      --cord: #7d909c;
     }
   }
 

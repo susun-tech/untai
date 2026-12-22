@@ -5,7 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import { registerIpc } from './ipc'
 
 // Shows wherever the page hasn't painted yet, so it matches --canvas in main.css.
-const background = (): string => (nativeTheme.shouldUseDarkColors ? '#131716' : '#f3f5f4')
+const background = (): string => (nativeTheme.shouldUseDarkColors ? '#151b1f' : '#f5f3f0')
 
 function createWindow(): void {
   const window = new BrowserWindow({
