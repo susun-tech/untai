@@ -22,19 +22,21 @@
 }
 
 @layer base {
+  /* The greys and the green are Susun's, so the two look like a family. The accent is Untai's own,
+     and so are the red and the yellow, which it would otherwise be close to. */
   :root {
     color-scheme: light dark;
-    --canvas: #f5f3f0;
+    --canvas: #f4f4f6;
     --surface: #ffffff;
-    --sunken: #ebe8e3;
-    --line: #dad5ce;
-    --ink: #1e2a30;
-    --muted: #586369;
+    --sunken: #ececef;
+    --line: #d9d9de;
+    --ink: #1c1d22;
+    --muted: #63666f;
     --accent: #a64f2a;
     --on-accent: #ffffff;
     --danger: #b0123f;
     --warm: #7d5600;
-    --ok: #23734a;
+    --ok: #2b7146;
     /* The logo. */
     --bead: #263740;
     --bead-lit: #c0693f;
@@ -43,18 +45,18 @@
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --canvas: #151b1f;
-      --surface: #1e262b;
-      --sunken: #191f24;
-      --line: #2f393f;
-      --ink: #ede9e3;
-      --muted: #98a3a9;
+      --canvas: #1b1c20;
+      --surface: #222328;
+      --sunken: #18191c;
+      --line: #34363d;
+      --ink: #e4e5e9;
+      --muted: #9a9da6;
       --accent: #e8986f;
       --on-accent: #24140c;
       --danger: #ff7a93;
       --warm: #e6c35c;
-      --ok: #7cc79a;
-      --bead: #f3eee8;
+      --ok: #79c495;
+      --bead: #d3dbe0;
       --bead-lit: #e08a60;
       --cord: #7d909c;
     }

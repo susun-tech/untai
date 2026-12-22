@@ -6,7 +6,7 @@ import { isSaving, saved } from './bd'
 import { registerIpc } from './ipc'
 
 // Shows wherever the page hasn't painted yet, so it matches --canvas in main.css.
-const background = (): string => (nativeTheme.shouldUseDarkColors ? '#151b1f' : '#f5f3f0')
+const background = (): string => (nativeTheme.shouldUseDarkColors ? '#1b1c20' : '#f4f4f6')
 
 function createWindow(): void {
   const window = new BrowserWindow({
