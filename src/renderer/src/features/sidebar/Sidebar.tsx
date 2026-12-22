@@ -121,7 +121,7 @@ function Row({
       type="button"
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      className="focus-ring flex h-7 w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 text-left -outline-offset-2 hover:bg-ink/5 aria-[current]:bg-ink/10 aria-[current]:font-medium"
+      className="focus-ring flex h-7 w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 text-left ring-within hover:bg-ink/5 aria-[current]:bg-ink/10 aria-[current]:font-medium"
     >
       {children}
     </button>

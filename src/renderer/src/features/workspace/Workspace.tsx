@@ -29,8 +29,9 @@ const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.closest('input, textarea, select') !== null
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { beads, ready, loading, loaded, error, view, layout, query, selected } = useWorkspace()
-  const { load, select, setLayout, setQuery } = useWorkspace.getState()
+  const { beads, ready, loading, loaded, error, view, layout, query, selected, expanded } =
+    useWorkspace()
+  const { load, select, setExpanded, setLayout, setQuery } = useWorkspace.getState()
   const [dialog, setDialog] = useState<'new' | 'palette' | null>(null)
 
   useEffect(() => {
@@ -51,15 +52,25 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         return
       }
       if (dialog || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === 'Escape') select(null)
-      else if (event.key === 'c' && !isTyping(event.target)) {
+      if (event.key === 'Escape') {
+        if (expanded) setExpanded(false)
+        else select(null)
+      } else if (event.key === 'c' && !isTyping(event.target)) {
         event.preventDefault()
         setDialog('new')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dialog, select])
+  }, [dialog, expanded, select, setExpanded])
+
+  // Opening the panel narrows the board, which can push the bead's own card out of sight.
+  useEffect(() => {
+    if (!selected || expanded) return
+    document
+      .querySelector(`[data-bead="${CSS.escape(selected)}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [selected, expanded, layout])
 
   const index = useMemo(() => indexBeads(beads), [beads])
   const search = useDeferredValue(query.trim())
@@ -110,91 +121,95 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         onNew={() => setDialog('new')}
         onSearch={() => setDialog('palette')}
       />
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-2 px-4 app-drag">
-          <h1 className="truncate font-semibold">{title}</h1>
-          {epic && (
-            <>
-              <span className="shrink-0 text-muted tabular-nums">
-                {done} of {shown.length} closed
-              </span>
+      <div className="relative flex min-w-0 flex-1">
+        <main inert={open !== undefined && expanded} className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-11 shrink-0 items-center gap-2 px-4 app-drag">
+            <h1 className="truncate font-semibold">{title}</h1>
+            {epic && (
+              <>
+                <span className="shrink-0 text-muted tabular-nums">
+                  {done} of {shown.length} closed
+                </span>
+                <IconButton
+                  label="About this epic"
+                  onClick={() => select(epic.id)}
+                  className="app-no-drag"
+                >
+                  <InfoIcon />
+                </IconButton>
+              </>
+            )}
+            <div className="ml-auto flex items-center gap-1 app-no-drag">
+              <input
+                type="search"
+                aria-label="Filter"
+                placeholder="Filter…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className={cn(INPUT, 'mr-1 h-7 w-44')}
+              />
               <IconButton
-                label="About this epic"
-                onClick={() => select(epic.id)}
-                className="app-no-drag"
+                label="Board"
+                aria-pressed={layout === 'board'}
+                onClick={() => setLayout('board')}
               >
-                <InfoIcon />
+                <Columns3Icon />
               </IconButton>
-            </>
-          )}
-          <div className="ml-auto flex items-center gap-1 app-no-drag">
-            <input
-              type="search"
-              aria-label="Filter"
-              placeholder="Filter…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className={cn(INPUT, 'mr-1 h-7 w-44')}
-            />
-            <IconButton
-              label="Board"
-              aria-pressed={layout === 'board'}
-              onClick={() => setLayout('board')}
-            >
-              <Columns3Icon />
-            </IconButton>
-            <IconButton
-              label="List"
-              aria-pressed={layout === 'list'}
-              onClick={() => setLayout('list')}
-            >
-              <ListIcon />
-            </IconButton>
-            <IconButton
-              label="Hierarchy"
-              aria-pressed={layout === 'hierarchy'}
-              onClick={() => setLayout('hierarchy')}
-            >
-              <ListTreeIcon />
-            </IconButton>
-            <IconButton label="Refresh" onClick={() => void load()}>
-              <RefreshCwIcon className={cn(loading && 'animate-spin motion-reduce:animate-none')} />
-            </IconButton>
-          </div>
-        </header>
+              <IconButton
+                label="List"
+                aria-pressed={layout === 'list'}
+                onClick={() => setLayout('list')}
+              >
+                <ListIcon />
+              </IconButton>
+              <IconButton
+                label="Hierarchy"
+                aria-pressed={layout === 'hierarchy'}
+                onClick={() => setLayout('hierarchy')}
+              >
+                <ListTreeIcon />
+              </IconButton>
+              <IconButton label="Refresh" onClick={() => void load()}>
+                <RefreshCwIcon
+                  className={cn(loading && 'animate-spin motion-reduce:animate-none')}
+                />
+              </IconButton>
+            </div>
+          </header>
 
-        {error && (
-          <div role="alert" className="mx-4 mb-3 flex items-center gap-3 text-danger">
-            <span className="min-w-0 flex-1">{error}</span>
-            <Button onClick={() => void load()}>Try again</Button>
-          </div>
-        )}
-        {!loaded ? (
-          !error && <p className="m-auto text-muted">Reading beads…</p>
-        ) : empty && layout !== 'board' ? (
-          <p className="m-auto text-muted">
-            {search ? 'Nothing here matches the filter.' : 'No beads here.'}
-          </p>
-        ) : layout === 'board' ? (
-          <Board
-            key={JSON.stringify(view)}
-            columns={columns}
-            index={index}
-            epicId={epic?.id ?? null}
-            hidesClosed={view.kind === 'active' || view.kind === 'ready'}
-          />
-        ) : layout === 'hierarchy' ? (
-          <Hierarchy
-            key={`${JSON.stringify(view)} ${search !== ''}`}
-            nodes={tree}
-            index={index}
-            searching={search !== ''}
-          />
-        ) : (
-          <List key={JSON.stringify(view)} columns={columns} index={index} />
-        )}
-      </main>
-      {open && <BeadPanel key={open.id} bead={open} index={index} project={project.path} />}
+          {error && (
+            <div role="alert" className="mx-4 mb-3 flex items-center gap-3 text-danger">
+              <span className="min-w-0 flex-1">{error}</span>
+              <Button onClick={() => void load()}>Try again</Button>
+            </div>
+          )}
+          {!loaded ? (
+            !error && <p className="m-auto text-muted">Reading beads…</p>
+          ) : empty && layout !== 'board' ? (
+            <p className="m-auto text-muted">
+              {search ? 'Nothing here matches the filter.' : 'No beads here.'}
+            </p>
+          ) : layout === 'board' ? (
+            <Board
+              key={JSON.stringify(view)}
+              columns={columns}
+              index={index}
+              epicId={epic?.id ?? null}
+              hidesClosed={view.kind === 'active' || view.kind === 'ready'}
+            />
+          ) : layout === 'hierarchy' ? (
+            <Hierarchy
+              key={`${JSON.stringify(view)} ${search !== ''}`}
+              nodes={tree}
+              index={index}
+              searching={search !== ''}
+            />
+          ) : (
+            <List key={JSON.stringify(view)} columns={columns} index={index} />
+          )}
+        </main>
+        {open && <BeadPanel key={open.id} bead={open} index={index} project={project.path} />}
+      </div>
       <NewBeadDialog
         open={dialog === 'new'}
         epics={index.epics}

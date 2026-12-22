@@ -139,7 +139,7 @@ export function Card({
           onStep(bead, event.key === 'ArrowLeft' ? -1 : 1)
         }}
         className={cn(
-          'focus-ring block w-full shrink-0 cursor-pointer rounded-[8px] border border-line bg-surface px-3 py-2.5 text-left select-none hover:border-muted/60 aria-[current]:border-accent data-lifted:shadow-xl',
+          'focus-ring ring-on-border block w-full shrink-0 scroll-mx-6 cursor-pointer rounded-[8px] border border-line bg-surface px-3 py-2.5 text-left select-none hover:border-muted/60 aria-[current]:border-accent data-lifted:shadow-xl',
           dragged && 'opacity-35'
         )}
       >

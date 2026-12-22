@@ -38,7 +38,7 @@ function Group({ column, index }: { column: Column; index: Index }): React.JSX.E
             data-bead={bead.id}
             aria-current={bead.id === selected || undefined}
             onClick={() => select(bead.id)}
-            className="focus-ring flex h-9 w-full cursor-pointer items-center gap-2 border-b border-line/60 px-3 text-left -outline-offset-2 hover:bg-ink/5 aria-[current]:bg-accent/12"
+            className="focus-ring flex h-9 w-full cursor-pointer items-center gap-2 border-b border-line/60 px-3 text-left ring-within hover:bg-ink/5 aria-[current]:bg-accent/12"
           >
             <PriorityLevel priority={bead.priority} />
             <ShortId id={bead.id} className="w-20 shrink-0 truncate text-muted" />

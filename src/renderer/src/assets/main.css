@@ -75,6 +75,12 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Macs set to always show scroll bars draw wide ones on a solid track. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+  }
+
   ::selection {
     background: color-mix(in srgb, var(--accent) 30%, transparent);
   }
@@ -92,11 +98,28 @@
   -webkit-app-region: no-drag;
 }
 
+/* A column as wide as lets a whole number of them fill the container, so none is cut off at its
+   edge. For a row with 16px of padding and 16px gaps. */
+@utility column-fit {
+  --fit: max(1, round(down, (100cqw - 16px) / 266px, 1));
+  flex: 1 0 calc((100cqw - 16px) / var(--fit) - 16px);
+}
+
 @utility focus-ring {
   &:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline-offset: var(--ring-offset, 1px);
   }
+}
+
+/* For something flush with its neighbours or inside a scroller, which would cut the ring off. */
+@utility ring-within {
+  --ring-offset: -2px;
+}
+
+/* For a card: over its own border, rather than a second line around it. */
+@utility ring-on-border {
+  --ring-offset: -1px;
 }
 
 /* A bead's own Markdown. */

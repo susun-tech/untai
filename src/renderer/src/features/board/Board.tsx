@@ -28,6 +28,8 @@ export function Board({
   const selected = useWorkspace((s) => s.selected)
   const [drag, setDrag] = useState<{ bead: Bead; over: string | null } | null>(null)
   const [said, setSaid] = useState('')
+  // Beside an open bead only whole columns show, or the board looks as if it runs under the panel.
+  const whole = selected !== null
 
   const move = (bead: Bead, status: string): void => {
     if (status === bead.status) return
@@ -57,52 +59,63 @@ export function Board({
   }
 
   return (
-    <div data-scroll-x className="flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-4">
-      {columns.map(({ status, beads }) => (
-        <section
-          key={status}
-          aria-label={statusLabel(status)}
-          data-drop={status}
-          className={cn(
-            'flex min-w-[250px] flex-1 flex-col rounded-[10px] bg-sunken',
-            drag?.over === status &&
-              drag.bead.status !== status &&
-              'bg-accent/12 outline-2 -outline-offset-2 outline-accent/60'
-          )}
-        >
-          <h2 className="flex h-10 shrink-0 items-center gap-2 px-3 font-medium">
-            <StatusMark status={status} />
-            {statusLabel(status)}
-            {!(hidesClosed && status === CLOSED) && (
-              <span className="font-normal text-muted tabular-nums">{beads.length}</span>
+    <div className="@container flex min-h-0 flex-1">
+      <div
+        data-scroll-x
+        className={cn(
+          'flex min-w-0 flex-1 overflow-x-auto px-4 pb-4',
+          whole ? 'scroll-px-4 gap-4' : 'gap-3',
+          // Snapping would fight the scrolling a drag does near an edge.
+          whole && !drag && 'snap-x snap-mandatory'
+        )}
+      >
+        {columns.map(({ status, beads }) => (
+          <section
+            key={status}
+            aria-label={statusLabel(status)}
+            data-drop={status}
+            className={cn(
+              'flex min-w-[250px] flex-col rounded-[10px] bg-sunken',
+              whole ? 'column-fit snap-start' : 'flex-1',
+              drag?.over === status &&
+                drag.bead.status !== status &&
+                'bg-accent/12 outline-2 -outline-offset-2 outline-accent/60'
             )}
-          </h2>
-          {hidesClosed && status === CLOSED && (
-            <p className="px-3 text-muted">Drop a bead here to close it.</p>
-          )}
-          <Paged
-            beads={beads}
-            draw={(bead) => {
-              const parent = bead.parent ? index.byId.get(bead.parent) : undefined
-              return (
-                <Card
-                  key={bead.id}
-                  bead={bead}
-                  epic={parent && parent.id !== epicId ? parent.title : null}
-                  blockers={openBlockers(bead, index.byId).length}
-                  selected={bead.id === selected}
-                  dragged={bead.id === drag?.bead.id}
-                  onPress={press}
-                  onStep={step}
-                />
-              )
-            }}
-          />
-        </section>
-      ))}
-      <p role="status" className="sr-only">
-        {said}
-      </p>
+          >
+            <h2 className="flex h-10 shrink-0 items-center gap-2 px-3 font-medium">
+              <StatusMark status={status} />
+              {statusLabel(status)}
+              {!(hidesClosed && status === CLOSED) && (
+                <span className="font-normal text-muted tabular-nums">{beads.length}</span>
+              )}
+            </h2>
+            {hidesClosed && status === CLOSED && (
+              <p className="px-3 text-muted">Drop a bead here to close it.</p>
+            )}
+            <Paged
+              beads={beads}
+              draw={(bead) => {
+                const parent = bead.parent ? index.byId.get(bead.parent) : undefined
+                return (
+                  <Card
+                    key={bead.id}
+                    bead={bead}
+                    epic={parent && parent.id !== epicId ? parent.title : null}
+                    blockers={openBlockers(bead, index.byId).length}
+                    selected={bead.id === selected}
+                    dragged={bead.id === drag?.bead.id}
+                    onPress={press}
+                    onStep={step}
+                  />
+                )
+              }}
+            />
+          </section>
+        ))}
+        <p role="status" className="sr-only">
+          {said}
+        </p>
+      </div>
     </div>
   )
 }

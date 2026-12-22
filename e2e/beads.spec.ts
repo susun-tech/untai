@@ -88,6 +88,39 @@ test('a click on empty space closes the open bead, and keeps a comment being wri
   await expect(t.page.getByRole('complementary', { name: model })).toBeVisible()
 })
 
+test('an open bead sits beside its card, and expands and shrinks', async () => {
+  const box = async (of: Locator): Promise<{ x: number; width: number }> =>
+    (await of.boundingBox())!
+  await t.page.keyboard.press('Escape')
+  ledger.bd('close', webhook)
+  await t.page.getByRole('button', { name: /^All beads/ }).click()
+  const closed = column('Closed').locator(`[data-bead="${webhook}"]`)
+  await closed.click()
+  const panel = t.page.getByRole('complementary', { name: webhook })
+  await expect(panel).toBeVisible()
+  const beside = await box(closed)
+  const side = await box(panel)
+  expect(beside.x + beside.width).toBeLessThanOrEqual(side.x)
+  // No column is cut off at the panel's edge.
+  await expect
+    .poll(async () => {
+      const columns = await t.page.locator('[data-drop]').all()
+      const boxes = await Promise.all(columns.map(box))
+      return boxes.filter((b) => b.x < side.x - 1 && b.x + b.width > side.x + 1).length
+    })
+    .toBe(0)
+
+  await panel.getByRole('button', { name: 'Expand' }).click()
+  const nav = await box(t.page.getByRole('navigation'))
+  expect((await box(panel)).x).toBeCloseTo(nav.x + nav.width, 0)
+  // Escape goes back a step at a time.
+  await t.page.keyboard.press('Escape')
+  expect((await box(panel)).x).toBeCloseTo(side.x, 0)
+  await t.page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await card(model).click()
+})
+
 test('the hierarchy nests beads, folds, and opens one by mouse or keyboard', async () => {
   await t.page.getByRole('button', { name: 'Hierarchy' }).click()
   const row = (name: string): Locator => t.page.getByRole('treeitem', { name })

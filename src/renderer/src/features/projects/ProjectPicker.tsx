@@ -54,7 +54,7 @@ export function ProjectPicker(): React.JSX.Element {
                   type="button"
                   disabled={busy}
                   onClick={() => void attempt(() => window.api.projects.open(project.path))}
-                  className="focus-ring min-w-0 flex-1 cursor-pointer rounded-[8px] px-3 py-2.5 text-left -outline-offset-2"
+                  className="focus-ring min-w-0 flex-1 cursor-pointer rounded-[8px] px-3 py-2.5 text-left ring-within"
                 >
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="truncate font-medium">{project.name}</span>

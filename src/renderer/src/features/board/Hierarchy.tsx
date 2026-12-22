@@ -74,7 +74,11 @@ function Nodes({ nodes, index }: { nodes: TreeNode[]; index: Index }): React.JSX
   return nodes.map(({ bead, context, children }) => {
     const progress = index.progress.get(bead.id)
     return (
-      <TreeItem key={bead.id} value={bead.id} className="group/item outline-none">
+      <TreeItem
+        key={bead.id}
+        value={bead.id}
+        className="outline-none [&:focus-visible>[data-bead]]:outline-2 [&:focus-visible>[data-bead]]:-outline-offset-2 [&:focus-visible>[data-bead]]:outline-accent"
+      >
         <StatusMenu bead={bead}>
           <TreeItemLabel
             data-bead={bead.id}

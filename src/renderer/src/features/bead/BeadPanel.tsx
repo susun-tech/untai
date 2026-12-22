@@ -1,5 +1,5 @@
 import type { Bead, BeadDetail } from '@shared/types'
-import { XIcon } from 'lucide-react'
+import { Maximize2Icon, Minimize2Icon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -17,7 +17,8 @@ import { PRIORITIES, STATUSES, dateLabel, statusLabel } from '@renderer/lib/labe
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
 
-// Beside the board rather than over it, so the board stays in reach while reading.
+// Beside the board rather than over it, so the board stays in reach while reading. Expanded, it
+// covers the board, which keeps its place underneath.
 export function BeadPanel({
   bead,
   index,
@@ -29,6 +30,8 @@ export function BeadPanel({
 }): React.JSX.Element {
   const select = useWorkspace((s) => s.select)
   const change = useWorkspace((s) => s.change)
+  const expanded = useWorkspace((s) => s.expanded)
+  const setExpanded = useWorkspace((s) => s.setExpanded)
   const revision = useWorkspace((s) => s.revision)
   const [detail, setDetail] = useState<BeadDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -55,95 +58,102 @@ export function BeadPanel({
   return (
     <aside
       aria-label={bead.id}
-      className="flex w-[min(440px,45vw)] shrink-0 flex-col border-l border-line bg-surface"
+      className={cn(
+        'flex flex-col bg-surface',
+        expanded ? 'absolute inset-0 z-20' : 'w-[min(440px,45vw)] shrink-0 border-l border-line'
+      )}
     >
       <header className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-5 app-drag">
         <span className="font-mono text-[12px] text-muted select-text app-no-drag">{bead.id}</span>
         <IconButton
-          label="Close"
-          hint="Esc"
-          onClick={() => select(null)}
+          label={expanded ? 'Shrink to the side' : 'Expand'}
+          onClick={() => setExpanded(!expanded)}
           className="ml-auto app-no-drag"
         >
+          {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
+        </IconButton>
+        <IconButton label="Close" onClick={() => select(null)} className="app-no-drag">
           <XIcon />
         </IconButton>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-        {parent && (
-          <BeadLink bead={parent} className="-ml-1.5 text-[12px] text-muted" onOpen={select} />
-        )}
-        <h1 className="text-[17px] leading-snug font-semibold select-text">{bead.title}</h1>
+        <div className={cn(expanded && 'mx-auto max-w-[760px] pt-4')}>
+          {parent && (
+            <BeadLink bead={parent} className="-ml-1.5 text-[12px] text-muted" onOpen={select} />
+          )}
+          <h1 className="text-[17px] leading-snug font-semibold select-text">{bead.title}</h1>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Select
-            value={bead.status}
-            items={statuses.map((value) => ({ value, label: statusLabel(value) }))}
-            onValueChange={(value) => {
-              if (value && value !== bead.status) void change(bead.id, { field: 'status', value })
-            }}
-          >
-            <SelectTrigger aria-label="Status">
-              <StatusMark status={bead.status} />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {statuses.map((status) => (
-                <SelectItem key={status} value={status}>
-                  <StatusMark status={status} />
-                  {statusLabel(status)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={String(bead.priority)}
-            items={PRIORITIES}
-            onValueChange={(value) => {
-              if (value && value !== String(bead.priority))
-                void change(bead.id, { field: 'priority', value: Number(value) })
-            }}
-          >
-            <SelectTrigger aria-label="Priority">
-              <PriorityMark priority={bead.priority} />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PRIORITIES.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  <PriorityMark priority={Number(value)} />
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <p className="mt-3 text-[12px] text-muted">
-          {[
-            statusLabel(bead.issue_type),
-            bead.assignee ? `assigned to ${bead.assignee}` : 'unassigned',
-            ...(bead.labels ?? []),
-            `updated ${dateLabel(bead.updated_at)}`
-          ].join(' · ')}
-        </p>
-
-        {error && (
-          <p role="alert" className="mt-4 text-danger">
-            {error}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Select
+              value={bead.status}
+              items={statuses.map((value) => ({ value, label: statusLabel(value) }))}
+              onValueChange={(value) => {
+                if (value && value !== bead.status) void change(bead.id, { field: 'status', value })
+              }}
+            >
+              <SelectTrigger aria-label="Status">
+                <StatusMark status={bead.status} />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statuses.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    <StatusMark status={status} />
+                    {statusLabel(status)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={String(bead.priority)}
+              items={PRIORITIES}
+              onValueChange={(value) => {
+                if (value && value !== String(bead.priority))
+                  void change(bead.id, { field: 'priority', value: Number(value) })
+              }}
+            >
+              <SelectTrigger aria-label="Priority">
+                <PriorityMark priority={bead.priority} />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRIORITIES.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    <PriorityMark priority={Number(value)} />
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="mt-3 text-[12px] text-muted">
+            {[
+              statusLabel(bead.issue_type),
+              bead.assignee ? `assigned to ${bead.assignee}` : 'unassigned',
+              ...(bead.labels ?? []),
+              `updated ${dateLabel(bead.updated_at)}`
+            ].join(' · ')}
           </p>
-        )}
-        <Links title="Waiting on" beads={openBlockers(bead, index.byId)} onOpen={select} />
-        <Links title="Inside" beads={index.children.get(bead.id) ?? []} onOpen={select} />
-        {detail && (
-          <>
-            <Text title="Description" text={detail.description} />
-            <Text title="Acceptance criteria" text={detail.acceptance_criteria} />
-            <Text title="Design" text={detail.design} />
-            <Text title="Notes" text={detail.notes} />
-            <Text title="Why it was closed" text={detail.close_reason} />
-            <Comments detail={detail} />
-          </>
-        )}
+
+          {error && (
+            <p role="alert" className="mt-4 text-danger">
+              {error}
+            </p>
+          )}
+          <Links title="Waiting on" beads={openBlockers(bead, index.byId)} onOpen={select} />
+          <Links title="Inside" beads={index.children.get(bead.id) ?? []} onOpen={select} />
+          {detail && (
+            <>
+              <Text title="Description" text={detail.description} />
+              <Text title="Acceptance criteria" text={detail.acceptance_criteria} />
+              <Text title="Design" text={detail.design} />
+              <Text title="Notes" text={detail.notes} />
+              <Text title="Why it was closed" text={detail.close_reason} />
+              <Comments detail={detail} />
+            </>
+          )}
+        </div>
       </div>
     </aside>
   )
