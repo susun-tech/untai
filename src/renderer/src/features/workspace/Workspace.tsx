@@ -15,12 +15,13 @@ import {
   matches,
   treeOf
 } from '@renderer/features/board/model'
+import { Epics } from '@renderer/features/epics/Epics'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
 
-const TITLES = { active: 'Active', ready: 'Ready to start', all: 'All beads' }
+const TITLES = { active: 'Active', ready: 'Ready to start', all: 'All beads', epics: 'All epics' }
 
 // A click on one of these does something of its own, so it leaves the open bead alone.
 const CONTROLS = 'button, a, input, [role="treeitem"], aside, [role="alert"], [role="separator"]'
@@ -101,7 +102,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     () => ({
       active: beadsIn({ kind: 'active' }, beads, index, ready).length,
       ready: beadsIn({ kind: 'ready' }, beads, index, ready).length,
-      all: beadsIn({ kind: 'all' }, beads, index, ready).length
+      all: beadsIn({ kind: 'all' }, beads, index, ready).length,
+      epics: index.epics.filter(({ bead }) => bead.status !== CLOSED).length
     }),
     [beads, index, ready]
   )
@@ -159,27 +161,31 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                 onChange={(event) => setQuery(event.target.value)}
                 className={cn(INPUT, 'mr-1 h-7 w-44')}
               />
-              <IconButton
-                label="Board"
-                aria-pressed={layout === 'board'}
-                onClick={() => setLayout('board')}
-              >
-                <Columns3Icon />
-              </IconButton>
-              <IconButton
-                label="List"
-                aria-pressed={layout === 'list'}
-                onClick={() => setLayout('list')}
-              >
-                <ListIcon />
-              </IconButton>
-              <IconButton
-                label="Hierarchy"
-                aria-pressed={layout === 'hierarchy'}
-                onClick={() => setLayout('hierarchy')}
-              >
-                <ListTreeIcon />
-              </IconButton>
+              {view.kind !== 'epics' && (
+                <>
+                  <IconButton
+                    label="Board"
+                    aria-pressed={layout === 'board'}
+                    onClick={() => setLayout('board')}
+                  >
+                    <Columns3Icon />
+                  </IconButton>
+                  <IconButton
+                    label="List"
+                    aria-pressed={layout === 'list'}
+                    onClick={() => setLayout('list')}
+                  >
+                    <ListIcon />
+                  </IconButton>
+                  <IconButton
+                    label="Hierarchy"
+                    aria-pressed={layout === 'hierarchy'}
+                    onClick={() => setLayout('hierarchy')}
+                  >
+                    <ListTreeIcon />
+                  </IconButton>
+                </>
+              )}
               <IconButton label="Refresh" onClick={() => void load()}>
                 <RefreshCwIcon
                   className={cn(loading && 'animate-spin motion-reduce:animate-none')}
@@ -199,7 +205,12 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           ) : (
             // Mounts once for each project, so changing the view doesn't fade.
             <div className="flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out starting:opacity-0">
-              {empty && layout !== 'board' ? (
+              {view.kind === 'epics' ? (
+                <Epics
+                  epics={index.epics.filter(({ bead }) => matches(bead, search))}
+                  searching={search !== ''}
+                />
+              ) : empty && layout !== 'board' ? (
                 <p className="m-auto text-muted">
                   {search ? 'Nothing here matches the filter.' : 'No beads here.'}
                 </p>

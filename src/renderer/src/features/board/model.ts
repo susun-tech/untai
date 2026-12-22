@@ -1,6 +1,6 @@
 import type { Bead } from '@shared/types'
 
-export type View = { kind: 'all' | 'active' | 'ready' } | { kind: 'epic'; id: string }
+export type View = { kind: 'all' | 'active' | 'ready' | 'epics' } | { kind: 'epic'; id: string }
 
 export const CLOSED = 'closed'
 
@@ -24,6 +24,40 @@ export interface Index {
   progress: Map<string, Progress>
   // The epics with nothing above them, which the sidebar lists. An epic inside another is a card.
   epics: Epic[]
+}
+
+export const EPIC_SORTS = ['title', 'priority', 'status', 'completion'] as const
+
+export interface EpicSort {
+  by: (typeof EPIC_SORTS)[number]
+  descending: boolean
+}
+
+// Rounded down, so only an epic with nothing left reads 100%. Null with nothing in it.
+export const percentOf = ({ done, total }: Progress): number | null =>
+  total ? Math.floor((100 * done) / total) : null
+
+const EPIC_ORDER: Record<EpicSort['by'], (a: Epic, b: Epic) => number> = {
+  title: (a, b) => a.bead.title.localeCompare(b.bead.title),
+  priority: (a, b) => a.bead.priority - b.bead.priority,
+  status: (a, b) => statusRank(a.bead.status) - statusRank(b.bead.status),
+  completion: (a, b) => a.done / a.total - b.done / b.total
+}
+
+const statusRank = (status: string): number => {
+  if (status === CLOSED) return COLUMNS.length
+  const at = COLUMNS.indexOf(status)
+  return at === -1 ? COLUMNS.length - 1 : at
+}
+
+// Ties keep the order they came in: priority, then title. An epic with nothing in it has no
+// completion, so it goes last either way.
+export function sortEpics(epics: Epic[], { by, descending }: EpicSort): Epic[] {
+  return epics.toSorted((a, b) => {
+    if (by === 'completion' && !(a.total && b.total))
+      return Number(a.total === 0) - Number(b.total === 0)
+    return descending ? EPIC_ORDER[by](b, a) : EPIC_ORDER[by](a, b)
+  })
 }
 
 const isTopEpic = (bead: Bead, byId: Map<string, Bead>): boolean =>
@@ -91,6 +125,7 @@ export function beadsIn(
   withTopEpics = false
 ): Bead[] {
   if (view.kind === 'epic') return descendants(view.id, children)
+  if (view.kind === 'epics') return []
   return beads.filter((bead) => {
     if (!withTopEpics && isTopEpic(bead, byId)) return false
     if (view.kind === 'ready') return ready.has(bead.id)

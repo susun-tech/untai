@@ -7,7 +7,11 @@ import {
   indexBeads,
   matches,
   openBlockers,
+  percentOf,
+  sortEpics,
   treeOf,
+  type Epic,
+  type EpicSort,
   type TreeNode
 } from './model'
 
@@ -50,6 +54,45 @@ describe('epics', () => {
     expect(
       indexBeads([bead('x', { issue_type: 'epic', parent: 'gone' })]).epics.map((e) => e.bead.id)
     ).toEqual(['x'])
+  })
+})
+
+describe('sortEpics', () => {
+  const epic = (id: string, done: number, total: number, rest: Partial<Bead> = {}): Epic => ({
+    bead: bead(id, rest),
+    done,
+    total
+  })
+  const epics = [epic('none', 0, 0), epic('half', 1, 2), epic('done', 3, 3), epic('also', 2, 4)]
+  const sorted = (by: EpicSort['by'], descending: boolean): string[] =>
+    sortEpics(epics, { by, descending }).map((e) => e.bead.id)
+
+  it('orders by completion, with ties as they were and empty epics last', () => {
+    expect(sorted('completion', true)).toEqual(['done', 'half', 'also', 'none'])
+    expect(sorted('completion', false)).toEqual(['half', 'also', 'done', 'none'])
+  })
+
+  it('orders by title either way', () => {
+    expect(sorted('title', false)).toEqual(['also', 'done', 'half', 'none'])
+    expect(sorted('title', true)).toEqual(['none', 'half', 'done', 'also'])
+  })
+
+  it('orders statuses like the board, a project’s own before closed', () => {
+    const some = ['closed', 'review', 'blocked', 'open'].map((status) =>
+      epic(status, 0, 1, { status })
+    )
+    expect(sortEpics(some, { by: 'status', descending: false }).map((e) => e.bead.id)).toEqual([
+      'open',
+      'blocked',
+      'review',
+      'closed'
+    ])
+  })
+
+  it('only calls an epic 100% with nothing left', () => {
+    expect(percentOf({ done: 299, total: 300 })).toBe(99)
+    expect(percentOf({ done: 3, total: 3 })).toBe(100)
+    expect(percentOf({ done: 0, total: 0 })).toBeNull()
   })
 })
 

@@ -1,5 +1,7 @@
 import type { Project } from '@shared/types'
 import {
+  ArrowUpDownIcon,
+  ChartNoAxesColumnIcon,
   ChevronsUpDownIcon,
   CircleDotIcon,
   FolderOpenIcon,
@@ -20,17 +22,37 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui-sdk/menu'
-import { CLOSED, type Epic, type View } from '@renderer/features/board/model'
+import {
+  CLOSED,
+  percentOf,
+  sortEpics,
+  type Epic,
+  type EpicSort,
+  type View
+} from '@renderer/features/board/model'
+import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
 import { toast } from '@ui-sdk/react/toast'
 
-const VIEWS: { kind: 'active' | 'ready' | 'all'; label: string; icon: LucideIcon }[] = [
+type Counts = Record<'active' | 'ready' | 'all' | 'epics', number>
+
+const VIEWS: { kind: keyof Counts; label: string; icon: LucideIcon }[] = [
   { kind: 'active', label: 'Active', icon: CircleDotIcon },
   { kind: 'ready', label: 'Ready to start', icon: ZapIcon },
-  { kind: 'all', label: 'All beads', icon: LayersIcon }
+  { kind: 'all', label: 'All beads', icon: LayersIcon },
+  { kind: 'epics', label: 'All epics', icon: ChartNoAxesColumnIcon }
+]
+
+const SORTS: { value: string; label: string; sort: EpicSort }[] = [
+  { value: 'priority', label: 'Priority', sort: { by: 'priority', descending: false } },
+  { value: 'title', label: 'Name', sort: { by: 'title', descending: false } },
+  { value: 'most', label: 'Most complete', sort: { by: 'completion', descending: true } },
+  { value: 'least', label: 'Least complete', sort: { by: 'completion', descending: false } }
 ]
 
 export function Sidebar({
@@ -42,13 +64,14 @@ export function Sidebar({
 }: {
   project: Project
   epics: Epic[]
-  counts: Record<'active' | 'ready' | 'all', number>
+  counts: Counts
   onNew: () => void
   onSearch: () => void
 }): React.JSX.Element {
   const view = useWorkspace((s) => s.view)
   const show = useWorkspace((s) => s.show)
   const [withClosed, setWithClosed] = useState(false)
+  const sort = useSorting((s) => s.sorts.sidebar)
   const open = epics.filter((epic) => epic.bead.status !== CLOSED)
   const closed = epics.length - open.length
   const isShown = (target: View): boolean =>
@@ -84,8 +107,11 @@ export function Sidebar({
           </Row>
         ))}
 
-        <h2 className="mt-5 mb-1 px-2 text-[12px] text-muted">Epics</h2>
-        {(withClosed ? epics : open).map(({ bead, done, total }) => (
+        <div className="mt-4 mb-1 flex items-center pl-2">
+          <h2 className="text-[12px] text-muted">Epics</h2>
+          {epics.length > 1 && <SortMenu sort={sort} />}
+        </div>
+        {sortEpics(withClosed ? epics : open, sort).map(({ bead, done, total }) => (
           <Row
             key={bead.id}
             current={isShown({ kind: 'epic', id: bead.id })}
@@ -95,6 +121,11 @@ export function Sidebar({
             <span className="truncate" title={bead.title}>
               {bead.title}
             </span>
+            {total > 0 && (
+              <span aria-hidden className="ml-auto text-[12px] text-muted tabular-nums">
+                {percentOf({ done, total })}%
+              </span>
+            )}
           </Row>
         ))}
         {epics.length === 0 && <p className="px-2 py-1 text-muted">No epics yet.</p>}
@@ -109,6 +140,38 @@ export function Sidebar({
         )}
       </div>
     </SidePanel>
+  )
+}
+
+function SortMenu({ sort }: { sort: EpicSort }): React.JSX.Element {
+  const setSort = useSorting((s) => s.setSort)
+  const current = SORTS.find((s) => s.sort.by === sort.by && s.sort.descending === sort.descending)
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label={`Sort epics: ${current?.label ?? 'Priority'}`}
+        title="Sort epics"
+        className="focus-ring ml-auto flex size-6 cursor-pointer items-center justify-center rounded-[6px] text-muted hover:bg-ink/10 hover:text-ink"
+      >
+        <ArrowUpDownIcon className="size-3.5" />
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuRadioGroup
+          value={current?.value ?? null}
+          onValueChange={(value) => {
+            const next = SORTS.find((s) => s.value === value)
+            if (next) setSort('sidebar', next.sort)
+          }}
+        >
+          <MenuGroupLabel>Sort epics by</MenuGroupLabel>
+          {SORTS.map(({ value, label }) => (
+            <MenuRadioItem key={value} value={value} closeOnSelect>
+              {label}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   )
 }
 
