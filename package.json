@@ -1,7 +1,7 @@
 {
   "name": "untai",
   "productName": "Untai",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "A desktop board for beads (bd) issue databases",
   "main": "./out/main/index.js",
@@ -28,7 +28,8 @@
     "build": "pnpm run typecheck && electron-vite build",
     "postinstall": "install-electron",
     "build:unpack": "pnpm run build && electron-builder --dir",
-    "build:mac": "pnpm run build && electron-builder --mac --publish never"
+    "build:mac": "pnpm run build && electron-builder --mac --publish never",
+    "release:mac": "node scripts/release-mac.mts"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0"

@@ -74,16 +74,26 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 - **Unsent changes** lists what hasn't gone out yet.
 - **Sync history** says what each sync brought in and sent, and names a change of yours that a newer one replaced.
 
-## Requirements
+## Install
 
-- `bd` 1.4.0 or newer. Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Set `UNTAI_BD` to use another.
+For a Mac with Apple silicon, on macOS 13 or later:
+
+```bash
+brew install --cask susun-tech/tap/untai
+```
+
+Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest). Untai doesn't update itself: run `brew upgrade`, or download the new one. For anything else, build it from source.
+
+Untai also needs:
+
+- `bd` 1.4.0 or newer (`brew install beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Set `UNTAI_BD` to use another.
 - A project set up with `bd init`. Untai is tested with bd's embedded database, its default; server mode is untested.
 
 Untai runs your own `bd` for everything and never opens the database itself.
 
 ## Status
 
-Untai is new, and installers aren't published yet: for now, build it from source. It's developed on macOS, and untested on Windows and Linux.
+Untai is new. It's developed on macOS, and untested on Windows and Linux.
 
 ## Development
 
@@ -98,6 +108,7 @@ pnpm test          # unit tests
 pnpm test:e2e      # builds, then drives the app against scratch beads projects
 pnpm screenshots   # retakes this page's pictures
 pnpm build:mac     # a .dmg in dist/, not notarized
+pnpm release:mac   # a release's .dmg: signed, notarized and checked
 ```
 
 Untai is built with Electron, React, TypeScript and Vite (electron-vite). [`CLAUDE.md`](CLAUDE.md) describes how it is put together.

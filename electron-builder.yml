@@ -8,7 +8,8 @@ files:
 asarUnpack:
   - resources/**
 mac:
-  # Not notarized: this is a scaffold, with no release set up yet.
+  # Signed with the Developer ID certificate in the keychain, if there is one. Notarized only when
+  # APPLE_KEYCHAIN_PROFILE names a notarytool profile, as scripts/release-mac.mts does.
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
@@ -16,4 +17,8 @@ mac:
     - target: dmg
       arch: [arm64]
   artifactName: ${name}-${version}-${arch}.${ext}
+dmg:
+  sign: true
+  # Only an updater reads it, and Untai has none.
+  writeUpdateInfo: false
 npmRebuild: false
