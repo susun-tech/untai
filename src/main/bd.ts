@@ -68,10 +68,26 @@ async function read<T>(project: string, args: string[]): Promise<T> {
   return JSON.parse(out) as T
 }
 
+const writes = new Set<Promise<string>>()
+
+export const isSaving = (): boolean => writes.size > 0
+
+// Once every write has finished: whether they all worked.
+export async function saved(): Promise<boolean> {
+  let worked = true
+  while (writes.size > 0)
+    for (const { status } of await Promise.allSettled(writes)) worked &&= status === 'fulfilled'
+  return worked
+}
+
 // No time limit: a write that is slow must not be killed half way. Long text goes in on stdin
 // (`input`), where a leading hyphen can't be read as a flag.
 function write(project: string, args: string[], input?: string): Promise<string> {
-  return queued(project, () => exec(project, [...args, '--json'], 0, input))
+  const run = queued(project, () => exec(project, [...args, '--json'], 0, input))
+  const done = (): boolean => writes.delete(run)
+  writes.add(run)
+  run.then(done, done)
+  return run
 }
 
 export async function checkBd(): Promise<void> {

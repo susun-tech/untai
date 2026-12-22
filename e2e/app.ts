@@ -40,7 +40,7 @@ export interface TestApp {
   close: () => Promise<void>
 }
 
-export async function launch(): Promise<TestApp> {
+export async function launch(env: Record<string, string> = {}): Promise<TestApp> {
   const dir = mkdtempSync(join(tmpdir(), 'untai-user-'))
   const app = await electron.launch({
     args: [
@@ -52,7 +52,8 @@ export async function launch(): Promise<TestApp> {
       '--disable-renderer-backgrounding',
       '--disable-background-timer-throttling'
     ],
-    cwd: ROOT
+    cwd: ROOT,
+    env: { ...(process.env as Record<string, string>), ...env }
   })
   const page = await app.firstWindow()
   // Losing OS focus during a run would end a drag and close menus.
