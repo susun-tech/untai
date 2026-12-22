@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PriorityMark, StatusMark } from '@renderer/components/marks'
+import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import { statusLabel } from '@renderer/lib/labels'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Facts, ShortId, StatusMenu } from './Card'
@@ -40,7 +40,7 @@ function Group({ column, index }: { column: Column; index: Index }): React.JSX.E
             onClick={() => select(bead.id)}
             className="focus-ring flex h-9 w-full cursor-pointer items-center gap-2 border-b border-line/60 px-3 text-left -outline-offset-2 hover:bg-ink/5 aria-[current]:bg-accent/12"
           >
-            <PriorityMark priority={bead.priority} />
+            <PriorityLevel priority={bead.priority} />
             <ShortId id={bead.id} className="w-20 shrink-0 truncate text-muted" />
             <span className="min-w-0 truncate">{bead.title}</span>
             <Facts bead={bead} blockers={openBlockers(bead, index.byId).length} />

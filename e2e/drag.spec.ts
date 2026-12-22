@@ -51,6 +51,7 @@ test('a folder without beads is refused, and one with them opens', async () => {
   await chooseFolder(t, ledger.path)
   await expect(column('Open').locator('[data-bead]')).toHaveCount(3)
   await expect(card(epic)).toHaveCount(0)
+  await expect(card(webhook).getByText('P0', { exact: true })).toBeVisible()
 })
 
 test('dragging a card to a column changes its status', async () => {

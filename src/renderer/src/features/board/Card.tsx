@@ -1,6 +1,6 @@
 import type { Bead } from '@shared/types'
 import { MessageSquareIcon, OctagonMinusIcon } from 'lucide-react'
-import { PriorityMark, StatusMark } from '@renderer/components/marks'
+import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import {
   Menu,
   MenuContent,
@@ -144,7 +144,7 @@ export function Card({
         )}
       >
         <span className="flex items-center gap-1.5 text-[12px] text-muted">
-          <PriorityMark priority={bead.priority} />
+          <PriorityLevel priority={bead.priority} />
           <ShortId id={bead.id} className="shrink-0" />
           {epic && <span className="ml-auto truncate pl-2">{epic}</span>}
         </span>

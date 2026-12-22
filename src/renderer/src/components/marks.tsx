@@ -60,3 +60,18 @@ export function PriorityMark({ priority }: { priority: number }): React.JSX.Elem
     </svg>
   )
 }
+
+// The mark's name already says the level to a screen reader.
+export function PriorityLevel({ priority }: { priority: number }): React.JSX.Element {
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center gap-1 text-[11px] font-semibold tabular-nums',
+        priority === 0 ? 'text-danger' : 'text-ink'
+      )}
+    >
+      <PriorityMark priority={priority} />
+      <span aria-hidden>P{priority}</span>
+    </span>
+  )
+}
