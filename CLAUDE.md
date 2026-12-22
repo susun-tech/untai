@@ -8,6 +8,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 - **Reads pass `--readonly`; writes have no time limit**, so a slow one is never killed half way. Each project's calls run one at a time.
 - **Free text goes to bd on stdin** (`--body-file=-`, `--file=-`), and other values as `--flag=value`, so text that starts with a hyphen isn't read as a flag. Ids go through `checkedId`.
 - **No drag and drop library.** `src/renderer/src/lib/drag.ts` is our own; a drop target is any element with `data-drop`. Anything a drag does also needs a way without one (the card's menu, Shift and an arrow key).
+- **Run `pnpm test:e2e` before pushing a change to the app.** GitHub runs only the formatting, lint, type and unit checks.
 - **Never test against a real beads project.** End-to-end tests make their own (`Ledger` in `e2e/app.ts`).
 - State is never shown by colour alone.
 
