@@ -1,0 +1,139 @@
+@import '@ui-sdk/core/layer.css';
+@import 'tailwindcss';
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-warm: var(--warm);
+  --color-ok: var(--ok);
+}
+
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --canvas: #f3f5f4;
+    --surface: #ffffff;
+    --sunken: #e9edeb;
+    --line: #d5dbd8;
+    --ink: #18201e;
+    --muted: #5a6662;
+    --accent: #17705f;
+    --on-accent: #ffffff;
+    --danger: #b3261e;
+    --warm: #8f5400;
+    --ok: #23734a;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --canvas: #131716;
+      --surface: #1c2220;
+      --sunken: #171c1a;
+      --line: #2d3532;
+      --ink: #e6ebe9;
+      --muted: #95a19c;
+      --accent: #7fcbb9;
+      --on-accent: #0d1f1b;
+      --danger: #f08b81;
+      --warm: #eab566;
+      --ok: #7cc79a;
+    }
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    overflow: hidden;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+}
+
+/* On macOS the page's top band takes the title bar's place, with the traffic lights in its first
+   80px. main.tsx sets data-frameless on <html>. */
+@custom-variant frameless (&:where(:root[data-frameless] *));
+
+@utility app-drag {
+  -webkit-app-region: drag;
+}
+
+@utility app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+/* A bead's own Markdown. */
+@layer components {
+  .prose-bead {
+    overflow-wrap: anywhere;
+    line-height: 1.55;
+  }
+  .prose-bead > * + * {
+    margin-top: 0.6rem;
+  }
+  .prose-bead :is(h1, h2, h3, h4) {
+    font-weight: 600;
+  }
+  .prose-bead :is(ul, ol) {
+    padding-left: 1.25rem;
+  }
+  .prose-bead ul {
+    list-style: disc;
+  }
+  .prose-bead ol {
+    list-style: decimal;
+  }
+  .prose-bead a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .prose-bead code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .prose-bead pre {
+    overflow-x: auto;
+    border-radius: 5px;
+    background: var(--sunken);
+    padding: 0.5rem 0.625rem;
+  }
+  .prose-bead table {
+    display: block;
+    overflow-x: auto;
+  }
+  .prose-bead :is(th, td) {
+    border: 1px solid var(--line);
+    padding: 0.125rem 0.375rem;
+    text-align: left;
+  }
+}

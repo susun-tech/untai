@@ -1,0 +1,19 @@
+appId: tech.susun.untai
+productName: Untai
+directories:
+  buildResources: build
+files:
+  - out/**
+  - resources/**
+asarUnpack:
+  - resources/**
+mac:
+  # Not notarized: this is a scaffold, with no release set up yet.
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  target:
+    - target: dmg
+      arch: [arm64]
+  artifactName: ${name}-${version}-${arch}.${ext}
+npmRebuild: false

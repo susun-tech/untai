@@ -1,0 +1,64 @@
+{
+  "name": "untai",
+  "productName": "Untai",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A desktop board for beads (bd) issue databases",
+  "main": "./out/main/index.js",
+  "author": {
+    "name": "Taufiq",
+    "url": "https://github.com/taufiq-dev"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/susun-tech/untai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/susun-tech/untai.git"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "electron-vite build && playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json --composite false && tsc --noEmit -p tsconfig.web.json --composite false",
+    "start": "electron-vite preview",
+    "dev": "electron-vite dev",
+    "build": "pnpm run typecheck && electron-vite build",
+    "postinstall": "install-electron",
+    "build:unpack": "pnpm run build && electron-builder --dir",
+    "build:mac": "pnpm run build && electron-builder --mac --publish never"
+  },
+  "dependencies": {
+    "@electron-toolkit/utils": "^4.0.0"
+  },
+  "devDependencies": {
+    "@electron-toolkit/tsconfig": "^2.0.0",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
+    "@vitejs/plugin-react": "^6.3.1",
+    "clsx": "^2.1.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.94.0",
+    "oxlint": "^1.98.0",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "tsrs": "^7.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.0"
+  }
+}

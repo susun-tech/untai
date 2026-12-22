@@ -1,0 +1,25 @@
+// What the page can ask of the main process, as `window.api`.
+import type { BeadChange, BeadDetail, NewBead, Project, ProjectData } from './types'
+
+export interface Api {
+  projects: {
+    list: () => Promise<Project[]>
+    // Asks for a folder. Null when the user cancels.
+    choose: () => Promise<Project | null>
+    open: (path: string) => Promise<Project>
+    // Takes it off the list; the project itself isn't touched.
+    forget: (path: string) => Promise<void>
+  }
+  beads: {
+    load: (project: string) => Promise<ProjectData>
+    show: (project: string, id: string) => Promise<BeadDetail>
+    create: (project: string, bead: NewBead) => Promise<string>
+    change: (project: string, id: string, change: BeadChange) => Promise<void>
+    comment: (project: string, id: string, text: string) => Promise<void>
+  }
+  // Calls back when something else, like an agent in a terminal, writes to the open project.
+  onChanged: (listener: (project: string) => void) => () => void
+}
+
+// Electron wraps an error thrown in a handler in its own message, so handlers return theirs.
+export type IpcResult<T> = { ok: true; value: T } | { ok: false; message: string }

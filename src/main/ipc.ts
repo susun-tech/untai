@@ -1,0 +1,53 @@
+import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import type { IpcResult } from '@shared/api'
+import type { BeadChange, NewBead, Project } from '@shared/types'
+import { change, comment, create, load, show } from './bd'
+import { forgetProject, knownProject, listProjects, openProject } from './projects'
+import { watchProject } from './watch'
+
+function handle<A extends unknown[], T>(
+  channel: string,
+  run: (event: IpcMainInvokeEvent, ...args: A) => T | Promise<T>
+): void {
+  ipcMain.handle(channel, async (event, ...args): Promise<IpcResult<T>> => {
+    try {
+      return { ok: true, value: await run(event, ...(args as A)) }
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    }
+  })
+}
+
+async function open(event: IpcMainInvokeEvent, folder: string): Promise<Project> {
+  const project = await openProject(folder)
+  watchProject(event.sender, project.path)
+  return project
+}
+
+export function registerIpc(): void {
+  handle('projects:list', () => listProjects())
+  handle('projects:choose', async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window) return null
+    const { filePaths } = await dialog.showOpenDialog(window, {
+      message: 'Choose a project that uses beads',
+      buttonLabel: 'Open Project',
+      properties: ['openDirectory']
+    })
+    return filePaths.length ? open(event, filePaths[0]) : null
+  })
+  handle('projects:open', (event, path: string) => open(event, knownProject(path)))
+  handle('projects:forget', (_event, path: string) => forgetProject(path))
+
+  handle('beads:load', (_event, project: string) => load(knownProject(project)))
+  handle('beads:show', (_event, project: string, id: string) => show(knownProject(project), id))
+  handle('beads:create', (_event, project: string, bead: NewBead) =>
+    create(knownProject(project), bead)
+  )
+  handle('beads:change', (_event, project: string, id: string, to: BeadChange) =>
+    change(knownProject(project), id, to)
+  )
+  handle('beads:comment', (_event, project: string, id: string, text: string) =>
+    comment(knownProject(project), id, text)
+  )
+}

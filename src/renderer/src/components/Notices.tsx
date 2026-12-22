@@ -1,0 +1,21 @@
+import { Toast, ToastClose, ToastDescription, ToastRegion, ToastTitle } from '@ui-sdk/react/toast'
+import { XIcon } from 'lucide-react'
+
+export function Notices(): React.JSX.Element {
+  return (
+    <ToastRegion className="fixed right-4 bottom-4 z-50 flex w-80 flex-col gap-2">
+      {() => (
+        <Toast className="relative rounded-[8px] border border-line bg-surface p-3 pr-9 shadow-lg data-[type=error]:border-danger">
+          <ToastTitle className="font-medium" />
+          <ToastDescription className="mt-0.5 line-clamp-4 text-[12px] text-muted" />
+          <ToastClose
+            aria-label="Dismiss"
+            className="focus-ring absolute top-2.5 right-2.5 cursor-pointer rounded-[4px] p-0.5 text-muted hover:text-ink"
+          >
+            <XIcon className="size-3.5" />
+          </ToastClose>
+        </Toast>
+      )}
+    </ToastRegion>
+  )
+}

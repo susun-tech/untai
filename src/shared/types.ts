@@ -1,0 +1,67 @@
+export interface Project {
+  // The folder that holds .beads.
+  path: string
+  name: string
+  // What its bead ids start with.
+  prefix: string
+  openedAt: number
+}
+
+export interface Dependency {
+  issue_id: string
+  depends_on_id: string
+  type: string
+}
+
+// A row of `bd list --json --brief`: bd leaves empty fields out.
+export interface Bead {
+  id: string
+  title: string
+  status: string
+  priority: number
+  issue_type: string
+  assignee?: string
+  labels?: string[]
+  parent?: string
+  dependencies?: Dependency[]
+  comment_count?: number
+  created_at: string
+  created_by?: string
+  updated_at: string
+  closed_at?: string
+  due_at?: string
+}
+
+export interface Comment {
+  id: string
+  author: string
+  text: string
+  created_at: string
+}
+
+// `bd show --json --include-comments`. Its dependencies are whole beads, unlike a list row's.
+export interface BeadDetail extends Omit<Bead, 'dependencies'> {
+  description?: string
+  design?: string
+  acceptance_criteria?: string
+  notes?: string
+  close_reason?: string
+  comments?: Comment[]
+  dependencies?: (Pick<Bead, 'id' | 'title' | 'status'> & { dependency_type: string })[]
+}
+
+export interface ProjectData {
+  beads: Bead[]
+  // What `bd ready` lists: open work with nothing in its way.
+  ready: string[]
+}
+
+export interface NewBead {
+  title: string
+  description: string
+  type: string
+  priority: number
+  parent: string | null
+}
+
+export type BeadChange = { field: 'status'; value: string } | { field: 'priority'; value: number }

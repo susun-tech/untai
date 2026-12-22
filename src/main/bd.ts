@@ -1,0 +1,123 @@
+// Everything Untai knows about a project comes from running the user's own `bd`. It never opens
+// the Dolt database itself: the schema is bd's, and changes between releases.
+import { execFile } from 'child_process'
+import { accessSync, constants, statSync } from 'fs'
+import { homedir } from 'os'
+import { delimiter, join } from 'path'
+import type { BeadChange, BeadDetail, Bead, NewBead, ProjectData } from '@shared/types'
+import { MIN_BD, changeFlag, checkedId, failureMessage, isAtLeast, parseVersion } from './bdOutput'
+
+// An app started from the Finder gets a bare PATH, without the places bd is usually installed.
+const PATHS = [
+  ...(process.env.PATH ?? '').split(delimiter).filter(Boolean),
+  join(homedir(), '.local/bin'),
+  join(homedir(), 'go/bin'),
+  '/opt/homebrew/bin',
+  '/usr/local/bin'
+]
+
+function findBd(): string {
+  if (process.env.UNTAI_BD) return process.env.UNTAI_BD
+  const name = process.platform === 'win32' ? 'bd.exe' : 'bd'
+  for (const dir of PATHS) {
+    const file = join(dir, name)
+    try {
+      accessSync(file, constants.X_OK)
+      if (statSync(file).isFile()) return file
+    } catch {
+      // Not in this folder.
+    }
+  }
+  throw new Error('Untai needs the bd command, and could not find it. Install beads first.')
+}
+
+function exec(cwd: string, args: string[], timeout: number, input = ''): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      findBd(),
+      args,
+      {
+        cwd,
+        env: { ...process.env, PATH: PATHS.join(delimiter), NO_COLOR: '1' },
+        maxBuffer: 256 * 1024 * 1024,
+        timeout
+      },
+      (error, stdout, stderr) => {
+        if (!error) resolve(stdout)
+        else if (error.killed) reject(new Error('bd took too long to answer.'))
+        else reject(new Error(failureMessage(stdout, stderr)))
+      }
+    )
+    // bd may exit without reading it, which would otherwise be an uncaught EPIPE.
+    child.stdin?.on('error', () => {})
+    child.stdin?.end(input)
+  })
+}
+
+// An embedded database takes one process at a time, so each project's calls wait their turn.
+const queues = new Map<string, Promise<unknown>>()
+
+function queued<T>(project: string, run: () => Promise<T>): Promise<T> {
+  const next = (queues.get(project) ?? Promise.resolve()).then(run, run)
+  queues.set(project, next)
+  return next
+}
+
+async function read<T>(project: string, args: string[]): Promise<T> {
+  const out = await queued(project, () => exec(project, [...args, '--json', '--readonly'], 60_000))
+  return JSON.parse(out) as T
+}
+
+// No time limit: a write that is slow must not be killed half way. Long text goes in on stdin
+// (`input`), where a leading hyphen can't be read as a flag.
+function write(project: string, args: string[], input?: string): Promise<string> {
+  return queued(project, () => exec(project, [...args, '--json'], 0, input))
+}
+
+export async function checkBd(): Promise<void> {
+  const output = await exec(homedir(), ['version'], 10_000)
+  const version = parseVersion(output)
+  if (!version || !isAtLeast(version, MIN_BD))
+    throw new Error(`Untai needs bd ${MIN_BD} or newer. This one is ${version ?? output.trim()}.`)
+}
+
+export function where(folder: string): Promise<{ path: string; prefix: string }> {
+  return read(folder, ['where'])
+}
+
+export async function load(project: string): Promise<ProjectData> {
+  const beads = await read<Bead[] | null>(project, ['list', '--all', '--brief', '--limit=0'])
+  const ready = await read<Bead[] | null>(project, ['ready', '--brief', '--limit=0'])
+  return { beads: beads ?? [], ready: (ready ?? []).map((bead) => bead.id) }
+}
+
+export async function show(project: string, id: string): Promise<BeadDetail> {
+  const [bead] = await read<BeadDetail[]>(project, ['show', checkedId(id), '--include-comments'])
+  return bead
+}
+
+export async function create(project: string, bead: NewBead): Promise<string> {
+  const out = await write(
+    project,
+    [
+      'create',
+      `--title=${bead.title}`,
+      `--type=${bead.type}`,
+      `--priority=${bead.priority}`,
+      ...(bead.description ? ['--body-file=-'] : []),
+      ...(bead.parent ? [`--parent=${checkedId(bead.parent)}`] : [])
+    ],
+    bead.description
+  )
+  return (JSON.parse(out) as Bead).id
+}
+
+export async function change(project: string, id: string, to: BeadChange): Promise<void> {
+  // Closing has its own command, which refuses while something still blocks the bead.
+  if (to.field === 'status' && to.value === 'closed') await write(project, ['close', checkedId(id)])
+  else await write(project, ['update', checkedId(id), changeFlag(to)])
+}
+
+export async function comment(project: string, id: string, text: string): Promise<void> {
+  await write(project, ['comments', 'add', checkedId(id), '--file=-'], text)
+}

@@ -1,0 +1,62 @@
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  CircleDotIcon,
+  CircleIcon,
+  CircleSlashIcon,
+  SnowflakeIcon,
+  type LucideIcon
+} from 'lucide-react'
+import { PRIORITIES, statusLabel } from '@renderer/lib/labels'
+import { cn } from '@renderer/lib/utils'
+
+const STATUS: Record<string, [LucideIcon, string]> = {
+  open: [CircleIcon, 'text-muted'],
+  in_progress: [CircleDotIcon, 'text-warm'],
+  blocked: [CircleSlashIcon, 'text-danger'],
+  deferred: [SnowflakeIcon, 'text-muted'],
+  closed: [CircleCheckIcon, 'text-ok']
+}
+
+export function StatusMark({
+  status,
+  className
+}: {
+  status: string
+  className?: string
+}): React.JSX.Element {
+  const [Icon, colour] = STATUS[status] ?? [CircleDashedIcon, 'text-muted']
+  return (
+    <Icon
+      role="img"
+      aria-label={statusLabel(status)}
+      className={cn('size-3.5 shrink-0', colour, className)}
+    />
+  )
+}
+
+// P0 is an alert; P1 to P3 fill three, two or one of the bars, and P4 none.
+export function PriorityMark({ priority }: { priority: number }): React.JSX.Element {
+  const label = PRIORITIES[priority]?.label ?? `P${priority}`
+  if (priority === 0)
+    return (
+      <CircleAlertIcon role="img" aria-label={label} className="size-3.5 shrink-0 text-danger" />
+    )
+  return (
+    <svg role="img" aria-label={label} viewBox="0 0 14 14" className="size-3.5 shrink-0">
+      {[0, 1, 2].map((bar) => (
+        <rect
+          key={bar}
+          x={1 + bar * 4.5}
+          y={9 - bar * 3.5}
+          width="3"
+          height={4 + bar * 3.5}
+          rx="1"
+          fill="currentColor"
+          opacity={bar < 4 - priority ? 0.85 : 0.25}
+        />
+      ))}
+    </svg>
+  )
+}
