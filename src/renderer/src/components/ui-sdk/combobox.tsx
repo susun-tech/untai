@@ -2,6 +2,7 @@
 import {
   Combobox as ComboboxRoot,
   ComboboxContent as ComboboxContentPart,
+  ComboboxCreate as ComboboxCreatePart,
   ComboboxEmpty as ComboboxEmptyPart,
   ComboboxGroup,
   ComboboxGroupLabel as ComboboxGroupLabelPart,
@@ -88,6 +89,9 @@ function ComboboxGroupLabel({
 }
 
 // Flex only while it shows: a display class would override `hidden` on one the search leaves out.
+const ITEM =
+  'relative h-7 items-center rounded-[4px] pr-2 pl-7 text-[13px] outline-hidden select-none data-highlighted:bg-ink/10 [&:not([hidden])]:flex'
+
 function ComboboxItem({
   className,
   children,
@@ -96,13 +100,7 @@ function ComboboxItem({
   children?: ReactNode
 }): React.JSX.Element {
   return (
-    <ComboboxItemPart
-      className={cn(
-        'relative h-7 items-center rounded-[4px] pr-2 pl-7 text-[13px] outline-hidden select-none data-highlighted:bg-ink/10 [&:not([hidden])]:flex',
-        className
-      )}
-      {...props}
-    >
+    <ComboboxItemPart className={cn(ITEM, className)} {...props}>
       <ComboboxItemIndicator className="pointer-events-none absolute left-2 flex">
         <CheckIcon aria-hidden className="size-4" />
       </ComboboxItemIndicator>
@@ -111,9 +109,18 @@ function ComboboxItem({
   )
 }
 
+// Offers what was typed when nothing has that name.
+function ComboboxCreate({
+  className,
+  ...props
+}: ComponentProps<typeof ComboboxCreatePart>): React.JSX.Element | null {
+  return <ComboboxCreatePart className={cn(ITEM, className)} {...props} />
+}
+
 export {
   ComboboxRoot as Combobox,
   ComboboxContent,
+  ComboboxCreate,
   ComboboxEmpty,
   ComboboxGroup,
   ComboboxGroupLabel,

@@ -64,4 +64,6 @@ export interface NewBead {
   parent: string | null
 }
 
-export type BeadChange = { field: 'status'; value: string } | { field: 'priority'; value: number }
+// An empty assignee is nobody.
+export type BeadChange =
+  { field: 'status' | 'assignee'; value: string } | { field: 'priority'; value: number }

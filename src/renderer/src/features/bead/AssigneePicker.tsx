@@ -1,0 +1,95 @@
+import type { Bead } from '@shared/types'
+import { ChevronDownIcon, UserIcon, UserPlusIcon } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxCreate,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger
+} from '@renderer/components/ui-sdk/combobox'
+import { peopleIn } from '@renderer/features/board/model'
+import { useWorkspace } from '@renderer/store/workspace'
+
+const NOBODY = 'nobody'
+const keyOf = (name: string | undefined): string => (name ? `person:${name}` : NOBODY)
+const nameOf = (key: string): string => (key === NOBODY ? '' : key.slice('person:'.length))
+
+export function AssigneePicker({ bead }: { bead: Bead }): React.JSX.Element {
+  const beads = useWorkspace((s) => s.beads)
+  const change = useWorkspace((s) => s.change)
+  const people = useMemo(() => peopleIn(beads), [beads])
+  const [button, setButton] = useState<HTMLButtonElement | null>(null)
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+
+  const assign = (name: string): void => {
+    if (name !== (bead.assignee ?? '')) void change(bead.id, { field: 'assignee', value: name })
+  }
+
+  return (
+    <Combobox
+      autoHighlight
+      container={document.body}
+      value={keyOf(bead.assignee)}
+      onValueChange={(key) => key && assign(nameOf(key))}
+      itemToLabel={(key) => nameOf(key) || 'Unassigned'}
+      query={query}
+      onQueryChange={setQuery}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) setQuery('')
+      }}
+      onOpenChangeComplete={(shown) => !shown && button?.focus()}
+    >
+      <ComboboxTrigger
+        ref={setButton}
+        aria-label={`Assignee: ${bead.assignee || 'Unassigned'}`}
+        className="focus-ring flex h-7 max-w-56 cursor-default items-center gap-1.5 rounded-[5px] border border-line bg-surface pr-1.5 pl-2 text-[13px] whitespace-nowrap select-none"
+      >
+        <UserIcon className="size-3.5 shrink-0 text-muted" />
+        <span className={bead.assignee ? 'truncate' : 'truncate text-muted'}>
+          {bead.assignee || 'Unassigned'}
+        </span>
+        <ChevronDownIcon className="size-4 shrink-0 text-muted" />
+      </ComboboxTrigger>
+      <ComboboxContent anchor={button} align="start" aria-label="People" className="w-60">
+        <ComboboxInput autoFocus aria-label="Search people" placeholder="Assign to…" />
+        <ComboboxList>
+          <ComboboxItem value={NOBODY} label="Unassigned">
+            Unassigned
+          </ComboboxItem>
+          {people.map(({ value, count }) => (
+            <ComboboxItem key={value} value={keyOf(value)} label={value}>
+              <span className="truncate" title={value}>
+                {value}
+              </span>
+              <span
+                title={`Has ${count} beads`}
+                className="ml-auto pl-4 text-[12px] text-muted tabular-nums"
+              >
+                {count}
+              </span>
+            </ComboboxItem>
+          ))}
+          <ComboboxCreate
+            onCreate={(name) => {
+              assign(name.trim())
+              setOpen(false)
+            }}
+          >
+            {(state) => (
+              <>
+                <UserPlusIcon aria-hidden className="absolute left-2 size-3.5 text-muted" />
+                <span className="truncate">Assign to “{state.query}”</span>
+              </>
+            )}
+          </ComboboxCreate>
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  )
+}

@@ -38,6 +38,12 @@ describe('checkedId', () => {
 })
 
 describe('changeFlag', () => {
+  it('takes an assignee, whatever the name starts with, or nobody', () => {
+    expect(changeFlag({ field: 'assignee', value: 'Ana Lim' })).toBe('--assignee=Ana Lim')
+    expect(changeFlag({ field: 'assignee', value: '--db' })).toBe('--assignee=--db')
+    expect(changeFlag({ field: 'assignee', value: '' })).toBe('--assignee=')
+  })
+
   it('takes a status or a priority', () => {
     expect(changeFlag({ field: 'status', value: 'in_progress' })).toBe('--status=in_progress')
     expect(changeFlag({ field: 'priority', value: 0 })).toBe('--priority=0')
@@ -47,6 +53,8 @@ describe('changeFlag', () => {
     { field: 'db', value: '/tmp/other' },
     { field: 'status', value: '' },
     { field: 'status', value: ['open'] },
+    { field: 'assignee', value: 'two\nlines' },
+    { field: 'assignee', value: null },
     { field: 'priority', value: 5 },
     { field: 'priority', value: '1' }
   ])('refuses $field $value', (change) => {

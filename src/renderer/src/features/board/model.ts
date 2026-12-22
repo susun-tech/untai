@@ -177,6 +177,18 @@ export function choicesOf(beads: Bead[], field: FilterField, chosen: string[]): 
     )
 }
 
+// Everyone with a bead or who wrote one, and how many they have.
+export function peopleIn(beads: Bead[]): Choice[] {
+  const counts = new Map<string, number>()
+  for (const { assignee, created_by } of beads) {
+    if (assignee) counts.set(assignee, (counts.get(assignee) ?? 0) + 1)
+    if (created_by && !counts.has(created_by)) counts.set(created_by, 0)
+  }
+  return [...counts]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+}
+
 export function beadsIn(
   view: View,
   beads: Bead[],

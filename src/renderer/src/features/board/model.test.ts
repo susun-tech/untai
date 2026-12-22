@@ -11,6 +11,7 @@ import {
   isOverdue,
   openBlockers,
   passes,
+  peopleIn,
   percentOf,
   sortEpics,
   treeOf,
@@ -186,6 +187,22 @@ describe('filters', () => {
       { value: 'gone', count: 0 },
       { value: 'web', count: 2 },
       { value: '', count: 1 }
+    ])
+  })
+})
+
+describe('peopleIn', () => {
+  it('counts what each person has, with authors who have nothing last', () => {
+    expect(
+      peopleIn([
+        bead('a', { created_by: 'Mei', assignee: 'Dewi' }),
+        bead('b', { created_by: 'Mei', assignee: 'Arun' }),
+        bead('c', { created_by: 'Dewi', assignee: 'Dewi' })
+      ])
+    ).toEqual([
+      { value: 'Dewi', count: 2 },
+      { value: 'Arun', count: 1 },
+      { value: 'Mei', count: 0 }
     ])
   })
 })

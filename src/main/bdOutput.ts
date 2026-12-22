@@ -33,6 +33,9 @@ export function checkedId(id: string): string {
   return id
 }
 
+// Any name, on one line.
+const ASSIGNEE = /^\P{Cc}{0,200}$/u
+
 const STATUS = /^[a-z0-9][a-z0-9_-]*$/i
 
 // Checked here as well as by its type: it comes from the renderer, and must not name another flag.
@@ -41,5 +44,7 @@ export function changeFlag({ field, value }: BeadChange): string {
     return `--status=${value}`
   if (field === 'priority' && Number.isInteger(value) && value >= 0 && value <= 4)
     return `--priority=${value}`
+  if (field === 'assignee' && typeof value === 'string' && ASSIGNEE.test(value))
+    return `--assignee=${value}`
   throw new Error('Not a change Untai can make.')
 }

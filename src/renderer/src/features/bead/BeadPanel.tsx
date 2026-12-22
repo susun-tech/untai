@@ -17,6 +17,7 @@ import { openBlockers, type Index } from '@renderer/features/board/model'
 import { PRIORITIES, STATUSES, dateLabel, statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
+import { AssigneePicker } from './AssigneePicker'
 
 // Beside the board rather than over it, so the board stays in reach while reading. Expanded, it
 // covers the board, which keeps its place underneath.
@@ -129,11 +130,12 @@ export function BeadPanel({
                 ))}
               </SelectContent>
             </Select>
+            <AssigneePicker bead={bead} />
           </div>
           <p className="mt-3 text-[12px] text-muted">
             {[
               statusLabel(bead.issue_type),
-              bead.assignee ? `assigned to ${bead.assignee}` : 'unassigned',
+              ...(bead.created_by ? [`by ${bead.created_by}`] : []),
               ...(bead.labels ?? []),
               `updated ${dateLabel(bead.updated_at)}`
             ].join(' · ')}
