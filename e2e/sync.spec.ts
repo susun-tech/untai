@@ -98,6 +98,10 @@ test('sends changes, brings in others, and names what a newer change replaced', 
   await t.page.waitForTimeout(1500)
   run(there, 'bd', 'update', model, '--priority=4')
   run(there, 'bd', 'update', webhook, '--assignee=Dewi')
+  run(there, 'bd', 'label', 'add', webhook, 'api')
+  run(there, 'bd', 'comments', 'add', webhook, 'Seen twice')
+  run(there, 'bd', 'create', '--title=Pay by card')
+  run(there, 'bd', 'remember', 'Totals are in cents.', '--key=money-in-cents')
   run(there, 'bd', 'dolt', 'push')
 
   await sync()
@@ -109,7 +113,49 @@ test('sends changes, brings in others, and names what a newer change replaced', 
   await expect(t.page.locator(`[data-bead="${webhook}"]`)).toContainText('DE')
   run(there, 'bd', 'dolt', 'pull')
   expect(elsewhere(webhook)).toMatchObject({ priority: 1, assignee: 'Dewi' })
-  await dismiss()
+
+  const { page } = t
+  const main = page.getByRole('main')
+  await notices().getByRole('button', { name: 'See what changed' }).click()
+  await expect(
+    main.getByRole('button', { name: '3 beads and 1 memory brought in, 1 bead sent' })
+  ).toHaveAttribute('aria-expanded', 'true')
+  const received = main.getByRole('region', { name: 'Brought in', exact: true })
+  const row = received.getByRole('listitem').filter({ hasText: webhook })
+  await expect(row).toContainText('Assignee: Unassigned → Dewi')
+  await expect(row).toContainText('Labels: None → api')
+  await expect(row).toContainText('1 new comment')
+  await expect(row).not.toContainText('Priority')
+  await expect(received.getByRole('listitem').filter({ hasText: model })).toContainText(
+    'Priority: P0 → P4'
+  )
+  await expect(received.getByRole('listitem').filter({ hasText: 'Pay by card' })).toContainText(
+    'New'
+  )
+  await expect(main.getByRole('region', { name: 'Memories brought in' })).toContainText(
+    'money-in-cents'
+  )
+  const sent = main.getByRole('region', { name: 'Sent' }).getByRole('listitem')
+  await expect(sent).toHaveCount(1)
+  await expect(sent).toContainText('Priority: P2 → P1')
+  await expect(main.getByRole('region', { name: /^Changed on both sides/ })).toContainText(
+    `Priority on ${model}`
+  )
+  // The first sync, which sent everything.
+  await expect(main.getByRole('button', { name: '2 beads sent' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  )
+  if (process.env.UNTAI_SHOT) await page.screenshot({ path: process.env.UNTAI_SHOT })
+
+  await row.getByRole('button').click()
+  await expect(page.getByRole('complementary')).toContainText('Duplicate webhook')
+  await page.keyboard.press('Escape')
+
+  await sync()
+  await expect(notices()).toContainText('Nothing came in, and bd listed no beads to send.')
+  await expect(main.getByRole('button', { name: /beads? sent$/ })).toHaveCount(2)
+  await page.getByRole('button', { name: /^Active/ }).click()
 })
 
 test('lists what has not been sent, and how it changed', async () => {

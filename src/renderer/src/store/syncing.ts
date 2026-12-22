@@ -1,19 +1,30 @@
-import type { Project, SyncResult } from '@shared/types'
+import type { Project, SyncReport, SyncResult } from '@shared/types'
 import { toast } from '@ui-sdk/react/toast'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { replacedLabel } from '@renderer/lib/labels'
+import { replacedLabel, reportLabel } from '@renderer/lib/labels'
 import { useWorkspace } from './workspace'
+
+export interface PastSync {
+  at: string
+  report: SyncReport
+}
 
 interface SyncingState {
   // The paths of the projects syncing now.
   running: string[]
   // When each project last synced from here. A git hook or a terminal can sync it too.
   last: Record<string, string>
+  // The latest syncs that changed something, by project, newest first.
+  past: Record<string, PastSync[]>
   sync: (project: Project, anyway?: boolean) => Promise<void>
 }
 
 const SHOWN = 5
+const KEPT = 20
+
+const isEmpty = ({ received, receivedMemories, sent, replaced }: SyncReport): boolean =>
+  [received, receivedMemories, sent ?? [], replaced].every((part) => part.length === 0)
 
 const listed = (lines: string[]): string =>
   [
@@ -43,11 +54,27 @@ const STOPPED = {
   }
 }
 
+// The notice can outlast the project it is about being open.
+async function seeHistory(project: Project): Promise<void> {
+  if (useWorkspace.getState().project?.path !== project.path) {
+    try {
+      useWorkspace.getState().open(await window.api.projects.open(project.path))
+    } catch (error) {
+      toast.error('Couldn’t open that project', {
+        description: error instanceof Error ? error.message : String(error)
+      })
+      return
+    }
+  }
+  useWorkspace.getState().show({ kind: 'syncs' })
+}
+
 export const useSyncing = create<SyncingState>()(
   persist(
     (set, get) => ({
       running: [],
       last: {},
+      past: {},
       sync: async (project, anyway = false) => {
         if (get().running.includes(project.path)) return
         const id = `sync ${project.path}`
@@ -82,17 +109,48 @@ export const useSyncing = create<SyncingState>()(
           const { title, description } = STOPPED[result.status]
           toast.error(title, { ...stays, description })
         } else {
-          set((s) => ({ last: { ...s.last, [project.path]: new Date().toISOString() } }))
-          const { replaced } = result
-          if (replaced.length === 0) toast.success(`Synced${where}`, { id })
-          else
+          const at = new Date().toISOString()
+          const { report } = result
+          set((s) => ({ last: { ...s.last, [project.path]: at } }))
+          if (!report) {
+            toast.success(`Synced${where}`, {
+              id,
+              description: 'Couldn’t read the beads back to say what changed.'
+            })
+            return
+          }
+          if (isEmpty(report)) {
+            toast.success(`Synced${where}`, {
+              id,
+              description: 'Nothing came in, and bd listed no beads to send.'
+            })
+            return
+          }
+          set((s) => ({
+            past: {
+              ...s.past,
+              [project.path]: [{ at, report }, ...(s.past[project.path] ?? [])].slice(0, KEPT)
+            }
+          }))
+          const { received, receivedMemories, replaced } = report
+          const summary = reportLabel(report)
+          const action = { label: 'See what changed', onAction: () => void seeHistory(project) }
+          if (replaced.length > 0)
             toast.warning(`Synced${where}, and some changes were replaced`, {
               ...stays,
-              description: `These were changed here and elsewhere. The newer change was kept.\n${listed(replaced.map(replacedLabel))}`
+              description: `${summary}\nThese were changed here and elsewhere. The newer change was kept.\n${listed(replaced.map(replacedLabel))}`,
+              action
+            })
+          else
+            toast.success(`Synced${where}`, {
+              id,
+              description: summary,
+              action,
+              duration: received.length + receivedMemories.length > 0 ? Infinity : 8000
             })
         }
       }
     }),
-    { name: 'untai-syncing', partialize: ({ last }) => ({ last }) }
+    { name: 'untai-syncing', partialize: ({ last, past }) => ({ last, past }) }
   )
 )

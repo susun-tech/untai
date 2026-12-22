@@ -1,4 +1,4 @@
-import type { BeadChange, FieldChange, Replaced } from '@shared/types'
+import type { BeadChange, ChangedBead, FieldChange, Replaced, SyncReport } from '@shared/types'
 
 export const PRIORITIES = [
   { value: '0', label: 'P0 Critical' },
@@ -43,15 +43,49 @@ function valueLabel(field: string, value: string | number | undefined): string {
   if (value === undefined || value === '') return field === 'assignee' ? 'Unassigned' : 'None'
   return field === 'due_at'
     ? dateLabel(String(value))
-    : field === 'assignee'
+    : ['assignee', 'parent', 'labels', 'title'].includes(field)
       ? String(value)
       : statusLabel(String(value))
 }
 
-const SHORT = ['status', 'priority', 'assignee', 'issue_type', 'due_at']
+const SHORT = [
+  'title',
+  'status',
+  'priority',
+  'assignee',
+  'issue_type',
+  'due_at',
+  'parent',
+  'labels'
+]
+
+export const KINDS: Record<ChangedBead['kind'], string> = {
+  added: 'New',
+  removed: 'Deleted',
+  modified: 'Edited'
+}
+
+const counted = (count: number, one: string, many = `${one}s`): string =>
+  `${count} ${count === 1 ? one : many}`
+
+// 3 beads and 1 memory brought in, 2 beads sent
+export function reportLabel({ received, receivedMemories, sent }: SyncReport): string {
+  const came = [
+    ...(received.length > 0 ? [counted(received.length, 'bead')] : []),
+    ...(receivedMemories.length > 0 ? [counted(receivedMemories.length, 'memory', 'memories')] : [])
+  ]
+  return [
+    ...(came.length > 0 ? [`${came.join(' and ')} brought in`] : []),
+    ...(sent?.length ? [`${counted(sent.length, 'bead')} sent`] : [])
+  ].join(', ')
+}
 
 // Priority: P2 → P0. Text is only said to be edited.
 export function fieldChangeLabel({ field, from, to }: FieldChange): string {
+  if (field === 'comment_count') {
+    const added = Number(to) - Number(from)
+    return added > 0 ? counted(added, 'new comment') : counted(-added, 'comment') + ' deleted'
+  }
   const name = fieldLabel(field)
   if (!SHORT.includes(field)) return `${name} edited`
   return `${name}: ${valueLabel(field, from)} → ${valueLabel(field, to)}`
@@ -68,6 +102,10 @@ export function replacedLabel({ id, fields }: Replaced): string {
 const DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 export const dateLabel = (iso: string): string => DATE.format(new Date(iso))
+
+const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+export const momentLabel = (iso: string): string => MOMENT.format(new Date(iso))
 
 const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 

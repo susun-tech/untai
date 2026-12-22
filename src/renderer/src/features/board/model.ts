@@ -2,7 +2,7 @@ import type { Bead } from '@shared/types'
 
 // Loose beads are the ones with no epic above them.
 export type View =
-  | { kind: 'all' | 'active' | 'ready' | 'epics' | 'loose' | 'memories' }
+  | { kind: 'all' | 'active' | 'ready' | 'epics' | 'loose' | 'memories' | 'syncs' }
   | { kind: 'epic'; id: string }
 
 export const CLOSED = 'closed'
@@ -211,7 +211,7 @@ export function beadsIn(
   withTopEpics = false
 ): Bead[] {
   if (view.kind === 'epic') return descendants(view.id, children)
-  if (view.kind === 'epics' || view.kind === 'memories') return []
+  if (['epics', 'memories', 'syncs'].includes(view.kind)) return []
   if (view.kind === 'loose') return loose
   return beads.filter((bead) => {
     if (!withTopEpics && isTopEpic(bead, byId)) return false

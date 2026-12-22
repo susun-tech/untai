@@ -1,4 +1,14 @@
-import type { Bead, BeadChange, BeadDetail, FieldChange, Replaced, SyncResult } from '@shared/types'
+import type {
+  Bead,
+  BeadChange,
+  BeadDetail,
+  ChangedBead,
+  FieldChange,
+  Memory,
+  Replaced,
+  SyncReport,
+  SyncResult
+} from '@shared/types'
 
 export const MIN_BD = '1.4.0'
 
@@ -40,14 +50,17 @@ export function replacedIn(stderr: string): Replaced[] {
 }
 
 // What `bd sync --json` came to, or null when it failed outright.
-export function syncResult(code: number, stdout: string, stderr: string): SyncResult | null {
-  if (code === 2) return { status: 'conflict' }
-  if (code === 3) return { status: 'busy' }
-  if (code === 4) return { status: 'stuck' }
+export function syncResult(
+  code: number,
+  stdout: string
+): Exclude<SyncResult['status'], 'duplicates'> | null {
+  if (code === 2) return 'conflict'
+  if (code === 3) return 'busy'
+  if (code === 4) return 'stuck'
   if (code !== 0) return null
   const { status } = JSON.parse(stdout) as { status?: string }
-  if (status === 'no-remote') return { status }
-  return status === 'ok' ? { status: 'synced', replaced: replacedIn(stderr) } : null
+  if (status === 'no-remote') return status
+  return status === 'ok' ? 'synced' : null
 }
 
 interface DiffRow {
@@ -62,25 +75,87 @@ export function diffRows(stdout: string): DiffRow[] {
   return stdout.trimStart().startsWith('No changes') ? [] : (JSON.parse(stdout) as DiffRow[])
 }
 
-const COMPARED = [
-  'title',
-  'status',
-  'priority',
-  'assignee',
-  'issue_type',
-  'due_at',
-  'description',
-  'design',
-  'acceptance_criteria',
-  'notes'
-] as const
+const COMPARED = ['title', 'status', 'priority', 'assignee', 'issue_type', 'due_at'] as const
 
-export function fieldChanges(before: BeadDetail, now: BeadDetail): FieldChange[] {
-  return COMPARED.filter((field) => (before[field] ?? '') !== (now[field] ?? '')).map((field) => ({
-    field,
-    from: before[field],
-    to: now[field]
-  }))
+const TEXTS = ['description', 'design', 'acceptance_criteria', 'notes'] as const
+
+type Fields = Pick<BeadDetail, (typeof COMPARED)[number] | (typeof TEXTS)[number]>
+
+export function fieldChanges(before: Fields, now: Fields): FieldChange[] {
+  const differs = (field: keyof Fields): boolean => (before[field] ?? '') !== (now[field] ?? '')
+  return [
+    ...COMPARED.filter(differs).map((field) => ({ field, from: before[field], to: now[field] })),
+    ...TEXTS.filter(differs).map((field) => ({ field }))
+  ]
+}
+
+// A row of `bd list --json`, which has the long text too.
+export type FullBead = Bead & Fields
+
+const labelsOf = (bead: Bead): string => [...(bead.labels ?? [])].sort().join(', ')
+
+const linksOf = (bead: Bead): string =>
+  (bead.dependencies ?? [])
+    .filter(({ type }) => type !== 'parent-child')
+    .map((link) => `${link.type} ${link.depends_on_id}`)
+    .sort()
+    .join()
+
+function rowChanges(before: FullBead, now: FullBead): FieldChange[] {
+  const more = [
+    { field: 'parent', from: before.parent ?? '', to: now.parent ?? '' },
+    { field: 'labels', from: labelsOf(before), to: labelsOf(now) },
+    { field: 'comment_count', from: before.comment_count ?? 0, to: now.comment_count ?? 0 }
+  ].filter(({ from, to }) => from !== to)
+  return [
+    ...fieldChanges(before, now),
+    ...more,
+    ...(linksOf(before) === linksOf(now) ? [] : [{ field: 'dependencies' }])
+  ]
+}
+
+export function changedBeads(before: FullBead[], now: FullBead[]): ChangedBead[] {
+  const was = new Map(before.map((bead) => [bead.id, bead]))
+  const left = new Set(now.map((bead) => bead.id))
+  return [
+    ...now.flatMap((bead): ChangedBead[] => {
+      const { id, title } = bead
+      const old = was.get(id)
+      if (!old) return [{ id, title, kind: 'added', changes: [] }]
+      const changes = rowChanges(old, bead)
+      return changes.length > 0 || old.updated_at !== bead.updated_at
+        ? [{ id, title, kind: 'modified', changes }]
+        : []
+    }),
+    ...before
+      .filter(({ id }) => !left.has(id))
+      .map(({ id, title }): ChangedBead => ({ id, title, kind: 'removed', changes: [] }))
+  ]
+}
+
+export function changedMemories(before: Memory[], now: Memory[]): SyncReport['receivedMemories'] {
+  const was = new Map(before.map(({ key, text }) => [key, text]))
+  const left = new Set(now.map(({ key }) => key))
+  return [
+    ...now
+      .filter(({ key, text }) => was.get(key) !== text)
+      .map(({ key }) => ({ key, kind: was.has(key) ? ('modified' as const) : ('added' as const) })),
+    ...before
+      .filter(({ key }) => !left.has(key))
+      .map(({ key }) => ({ key, kind: 'removed' as const }))
+  ]
+}
+
+// What was unsent before a sync, without the changes that lost to a newer one: those came back
+// with another value.
+export function sentOf(unsent: ChangedBead[], received: ChangedBead[]): ChangedBead[] {
+  const lost = new Set(
+    received.flatMap(({ id, changes }) => changes.map(({ field }) => `${id} ${field}`))
+  )
+  return unsent.flatMap((bead) => {
+    const changes = bead.changes.filter(({ field }) => !lost.has(`${bead.id} ${field}`))
+    return bead.changes.length > 0 && changes.length === 0 ? [] : [{ ...bead, changes }]
+  })
 }
 
 const plain = (title: string): string =>

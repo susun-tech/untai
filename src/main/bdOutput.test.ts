@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import type { Bead, BeadChange, BeadDetail } from '@shared/types'
+import type { Bead, BeadChange, BeadDetail, ChangedBead, Memory } from '@shared/types'
 import {
   changeFlag,
+  changedBeads,
+  changedMemories,
   checkedId,
   diffRows,
   failureMessage,
   fieldChanges,
   isAtLeast,
   parseVersion,
+  replacedIn,
+  sentOf,
   sharedTitles,
-  syncResult
+  syncResult,
+  type FullBead
 } from './bdOutput'
 
 describe('bd version', () => {
@@ -72,31 +77,90 @@ describe('changeFlag', () => {
   })
 })
 
-describe('syncResult', () => {
-  const ok = '{"status":"ok"}'
-
+describe('syncing', () => {
   it('says which newer changes were kept, leaving out what bd stamps itself', () => {
     const stderr = [
       'Notice: auto-merged issue app-1.2; priority, updated_at settled last-write-wins (the older side’s edit was superseded)',
       'Notice: auto-merged issue app-3; updated_at settled last-write-wins (the older side’s edit was superseded)',
       'Notice: auto-merged issue app-4; status, updated_at, closed_at, closed_by_session, close_reason settled last-write-wins (x)'
     ].join('\n')
-    expect(syncResult(0, ok, stderr)).toEqual({
-      status: 'synced',
-      replaced: [
-        { id: 'app-1.2', fields: ['priority'] },
-        { id: 'app-4', fields: ['status', 'close_reason'] }
-      ]
-    })
+    expect(replacedIn(stderr)).toEqual([
+      { id: 'app-1.2', fields: ['priority'] },
+      { id: 'app-4', fields: ['status', 'close_reason'] }
+    ])
   })
 
   it('goes by the exit code', () => {
-    expect(syncResult(0, ok, '')).toEqual({ status: 'synced', replaced: [] })
-    expect(syncResult(0, '{"status":"no-remote"}', '')).toEqual({ status: 'no-remote' })
-    expect(syncResult(1, '{"error":"x"}', '')).toBeNull()
-    expect(syncResult(2, '{"status":"conflict"}', '')).toEqual({ status: 'conflict' })
-    expect(syncResult(3, '', '')).toEqual({ status: 'busy' })
-    expect(syncResult(4, '', '')).toEqual({ status: 'stuck' })
+    expect(syncResult(0, '{"status":"ok"}')).toBe('synced')
+    expect(syncResult(0, '{"status":"no-remote"}')).toBe('no-remote')
+    expect(syncResult(1, '{"error":"x"}')).toBeNull()
+    expect(syncResult(2, '{"status":"conflict"}')).toBe('conflict')
+    expect(syncResult(3, '')).toBe('busy')
+    expect(syncResult(4, '')).toBe('stuck')
+  })
+})
+
+describe('sync report', () => {
+  const bead = (id: string, more: Partial<FullBead> = {}): FullBead =>
+    ({ id, title: id, status: 'open', priority: 2, updated_at: '1', ...more }) as FullBead
+  const blocks = { issue_id: 'a', depends_on_id: 'b', type: 'blocks' }
+
+  it('lists beads added, edited and deleted, and how', () => {
+    const before = [bead('a', { labels: ['x', 'y'] }), bead('b'), bead('c'), bead('d')]
+    const now = [
+      bead('a', { labels: ['y', 'x', 'z'], comment_count: 2, parent: 'b', dependencies: [blocks] }),
+      bead('b', { description: 'Long', updated_at: '2' }),
+      bead('d', { updated_at: '2' }),
+      bead('e')
+    ]
+    expect(changedBeads(before, now)).toEqual([
+      {
+        id: 'a',
+        title: 'a',
+        kind: 'modified',
+        changes: [
+          { field: 'parent', from: '', to: 'b' },
+          { field: 'labels', from: 'x, y', to: 'x, y, z' },
+          { field: 'comment_count', from: 0, to: 2 },
+          { field: 'dependencies' }
+        ]
+      },
+      { id: 'b', title: 'b', kind: 'modified', changes: [{ field: 'description' }] },
+      { id: 'd', title: 'd', kind: 'modified', changes: [] },
+      { id: 'e', title: 'e', kind: 'added', changes: [] },
+      { id: 'c', title: 'c', kind: 'removed', changes: [] }
+    ])
+    expect(changedBeads(now, now)).toEqual([])
+  })
+
+  it('lists memories', () => {
+    const memory = (key: string, text = key): Memory => ({ key, text })
+    expect(
+      changedMemories(
+        [memory('a'), memory('b'), memory('c')],
+        [memory('a'), memory('b', 'x'), memory('d')]
+      )
+    ).toEqual([
+      { key: 'b', kind: 'modified' },
+      { key: 'd', kind: 'added' },
+      { key: 'c', kind: 'removed' }
+    ])
+  })
+
+  it('leaves out of what was sent the changes that lost', () => {
+    const edited = (id: string, ...fields: string[]): ChangedBead => ({
+      id,
+      title: id,
+      kind: 'modified',
+      changes: fields.map((field) => ({ field }))
+    })
+    const added: ChangedBead = { id: 'n', title: 'n', kind: 'added', changes: [] }
+    expect(
+      sentOf(
+        [edited('a', 'priority', 'status'), edited('b', 'priority'), edited('c'), added],
+        [edited('a', 'priority'), edited('b', 'priority')]
+      )
+    ).toEqual([edited('a', 'status'), edited('c'), added])
   })
 })
 

@@ -6,6 +6,7 @@ import {
   ChevronsUpDownIcon,
   CircleDotIcon,
   FolderOpenIcon,
+  HistoryIcon,
   LayersIcon,
   LayoutGridIcon,
   SearchIcon,
@@ -115,6 +116,10 @@ export function Sidebar({
         <Row current={isShown({ kind: 'memories' })} onClick={() => show({ kind: 'memories' })}>
           <BrainIcon className="size-4 shrink-0 text-muted" />
           <span className="truncate">Memories</span>
+        </Row>
+        <Row current={isShown({ kind: 'syncs' })} onClick={() => show({ kind: 'syncs' })}>
+          <HistoryIcon className="size-4 shrink-0 text-muted" />
+          <span className="truncate">Sync history</span>
         </Row>
 
         <div className="mt-4 mb-1 flex items-center pl-2">

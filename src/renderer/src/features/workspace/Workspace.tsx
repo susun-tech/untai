@@ -31,6 +31,7 @@ import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Breadcrumb } from './Breadcrumb'
 import { SyncButton, UnsentChanges } from './Sync'
+import { SyncHistory } from './SyncHistory'
 
 const TITLES = {
   active: 'Active',
@@ -38,7 +39,8 @@ const TITLES = {
   all: 'All beads',
   epics: 'All epics',
   loose: NO_EPIC,
-  memories: 'Memories'
+  memories: 'Memories',
+  syncs: 'Sync history'
 }
 
 // A click on one of these does something of its own, so it leaves the open bead alone.
@@ -138,7 +140,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   )
 
   const epic = view.kind === 'epic' ? index.byId.get(view.id) : undefined
-  const ofBeads = view.kind !== 'epics' && view.kind !== 'memories'
+  const ofBeads = !['epics', 'memories', 'syncs'].includes(view.kind)
   const inEpics = view.kind === 'epic' || view.kind === 'loose'
   const loose = useMemo(() => progressOf(index.loose), [index])
   const title = view.kind === 'epic' ? (epic?.title ?? view.id) : TITLES[view.kind]
@@ -146,7 +148,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const summary = useMemo(() => {
     const done = inView.filter((bead) => bead.status === CLOSED).length
     const startable = inView.filter((bead) => ready.has(bead.id)).length
-    if (view.kind === 'memories') return ''
+    if (view.kind === 'memories' || view.kind === 'syncs') return ''
     if (view.kind === 'epics') return `${counts.epics} open`
     if (view.kind === 'ready') return `${startable} ready`
     const progress = inEpics ? `${done} of ${inView.length} closed` : `${inView.length - done} open`
@@ -202,7 +204,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                 </span>
               )}
               <div className="ml-auto flex shrink-0 items-center gap-1 app-no-drag">
-                {!ofBeads && <TextFilter />}
+                {(view.kind === 'epics' || view.kind === 'memories') && <TextFilter />}
                 {ofBeads && (
                   <>
                     <IconButton
@@ -256,6 +258,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             <div className="flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out starting:opacity-0">
               {view.kind === 'memories' ? (
                 <Memories project={project.path} search={search} />
+              ) : view.kind === 'syncs' ? (
+                <SyncHistory project={project.path} />
               ) : view.kind === 'epics' ? (
                 <Epics
                   epics={index.epics.filter(({ bead }) => matches(bead, search))}

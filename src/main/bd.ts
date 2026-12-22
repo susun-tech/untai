@@ -11,20 +11,26 @@ import type {
   Bead,
   NewBead,
   ProjectData,
+  SyncReport,
   SyncResult,
   Unsent
 } from '@shared/types'
 import {
   MIN_BD,
   changeFlag,
+  changedBeads,
+  changedMemories,
   checkedId,
   diffRows,
   failureMessage,
   fieldChanges,
   isAtLeast,
   parseVersion,
+  replacedIn,
+  sentOf,
   sharedTitles,
-  syncResult
+  syncResult,
+  type FullBead
 } from './bdOutput'
 
 // An app started from the Finder gets a bare PATH, without the places bd is usually installed.
@@ -101,10 +107,13 @@ function queued<T>(project: string, run: () => Promise<T>): Promise<T> {
   return next
 }
 
-async function read<T>(project: string, args: string[]): Promise<T> {
-  const out = await queued(project, () => exec(project, [...args, '--json', '--readonly'], 60_000))
-  return JSON.parse(out) as T
+// Doesn't wait its turn: for work that already has it.
+async function readNow<T>(project: string, args: string[]): Promise<T> {
+  return JSON.parse(await exec(project, [...args, '--json', '--readonly'], 60_000)) as T
 }
+
+const read = <T>(project: string, args: string[]): Promise<T> =>
+  queued(project, () => readNow<T>(project, args))
 
 const writes = new Set<Promise<unknown>>()
 
@@ -156,12 +165,15 @@ export async function show(project: string, id: string): Promise<BeadDetail> {
 }
 
 // Keys to texts, beside a schema_version number of bd's own.
-export async function memories(project: string): Promise<Memory[]> {
-  const all = await read<Record<string, unknown>>(project, ['memories'])
+async function memoriesNow(project: string): Promise<Memory[]> {
+  const all = await readNow<Record<string, unknown>>(project, ['memories'])
   return Object.entries(all)
     .flatMap(([key, text]) => (typeof text === 'string' ? [{ key, text }] : []))
     .sort((a, b) => a.key.localeCompare(b.key))
 }
+
+export const memories = (project: string): Promise<Memory[]> =>
+  queued(project, () => memoriesNow(project))
 
 export async function create(project: string, bead: NewBead): Promise<string> {
   const out = await write(
@@ -196,14 +208,16 @@ export async function comment(project: string, id: string, text: string): Promis
 
 // `bd diff` says which beads differ from the last sync but little about how, so each changed bead
 // is read as it was then and as it is now. It misses labels, comments and parents.
-export async function unsent(project: string): Promise<Unsent> {
-  const remotes = await read<{ name: string }[] | null>(project, ['dolt', 'remote', 'list'])
+async function unsentNow(project: string): Promise<Unsent> {
+  const remotes = await readNow<{ name: string }[] | null>(project, ['dolt', 'remote', 'list'])
   const remote = remotes?.find(({ name }) => name === 'origin') ?? remotes?.[0]
   if (!remote) return { status: 'no-remote' }
-  const { branch } = await read<{ branch: string }>(project, ['vc', 'status'])
+  const { branch } = await readNow<{ branch: string }>(project, ['vc', 'status'])
   const synced = `${checkedId(remote.name)}/${checkedId(branch)}`
-  const { code, stdout, stderr } = await queued(project, () =>
-    run(project, ['diff', synced, 'HEAD', '--json', '--readonly'], 60_000)
+  const { code, stdout, stderr } = await run(
+    project,
+    ['diff', synced, 'HEAD', '--json', '--readonly'],
+    60_000
   )
   if (code !== 0) {
     const message = failureMessage(stdout, stderr)
@@ -214,7 +228,7 @@ export async function unsent(project: string): Promise<Unsent> {
   const changed = rows.filter((row) => row.DiffType === 'modified').map((r) => checkedId(r.IssueID))
   const at = async (...when: string[]): Promise<Map<string, BeadDetail>> => {
     if (changed.length === 0) return new Map()
-    const beads = await read<BeadDetail[]>(project, ['show', ...changed, ...when])
+    const beads = await readNow<BeadDetail[]>(project, ['show', ...changed, ...when])
     return new Map(beads.map((bead) => [bead.id, bead]))
   }
   const before = await at(`--as-of=${synced}`)
@@ -233,26 +247,63 @@ export async function unsent(project: string): Promise<Unsent> {
   }
 }
 
+export const unsent = (project: string): Promise<Unsent> =>
+  queued(project, () => unsentNow(project))
+
+interface Snapshot {
+  beads: FullBead[]
+  memories: Memory[]
+}
+
+async function snapshot(project: string): Promise<Snapshot> {
+  const beads = await readNow<FullBead[] | null>(project, ['list', '--all', '--limit=0'])
+  return { beads: beads ?? [], memories: await memoriesNow(project) }
+}
+
 // Never forces, and never sets up a remote: `bd sync` would adopt git's origin by itself. It has a
 // time limit, since a network that hangs would hold up every change waiting behind it.
 export function sync(project: string, anyway: boolean): Promise<SyncResult> {
   return written(project, async () => {
+    const before = await snapshot(project)
     if (!anyway) {
-      const out = await exec(
-        project,
-        ['list', '--all', '--brief', '--limit=0', '--json', '--readonly'],
-        60_000
-      )
-      const titles = sharedTitles((JSON.parse(out) as Bead[] | null) ?? [])
+      const titles = sharedTitles(before.beads)
       if (titles.length > 0) return { status: 'duplicates', titles }
     }
+    // Without it a sync still works, and only its report says less.
+    const waiting = await unsentNow(project).catch(() => null)
     const { code, stdout, stderr } = await run(project, ['sync', '--no-adopt', '--json'], 300_000)
-    const result = syncResult(code, stdout, stderr)
-    if (result) return result
-    const message = failureMessage(stdout, stderr)
-    // The first sync of all: `bd sync` pulls first, and can't from a remote with nothing in it.
-    if (!message.includes('no branches found in remote')) throw new Error(message)
-    await exec(project, ['dolt', 'push', '--no-adopt'], 300_000)
-    return { status: 'synced', replaced: [] }
+    const status = syncResult(code, stdout)
+    if (!status) {
+      const message = failureMessage(stdout, stderr)
+      // The first sync of all: `bd sync` pulls first, and can't from a remote with nothing in it.
+      if (!message.includes('no branches found in remote')) throw new Error(message)
+      await exec(project, ['dolt', 'push', '--no-adopt'], 300_000)
+    } else if (status !== 'synced') return { status }
+    const now = await snapshot(project).catch(() => null)
+    return {
+      status: 'synced',
+      report: now && reportOf(before, now, waiting, replacedIn(stderr))
+    }
   })
+}
+
+function reportOf(
+  before: Snapshot,
+  now: Snapshot,
+  waiting: Unsent | null,
+  replaced: SyncReport['replaced']
+): SyncReport {
+  const received = changedBeads(before.beads, now.beads)
+  const unsent =
+    waiting?.status === 'compared'
+      ? waiting.beads
+      : waiting?.status === 'never'
+        ? changedBeads([], before.beads)
+        : null
+  return {
+    received,
+    receivedMemories: changedMemories(before.memories, now.memories),
+    sent: unsent && sentOf(unsent, received),
+    replaced
+  }
 }

@@ -76,19 +76,29 @@ export interface Replaced {
   fields: string[]
 }
 
+export interface SyncReport {
+  received: ChangedBead[]
+  receivedMemories: { key: string; kind: ChangedBead['kind'] }[]
+  // Null when bd couldn't say.
+  sent: ChangedBead[] | null
+  replaced: Replaced[]
+}
+
 export type SyncResult =
-  | { status: 'synced'; replaced: Replaced[] }
+  // No report: it did sync, but the beads couldn't be read back to compare.
+  | { status: 'synced'; report: SyncReport | null }
   // Nothing was sent: beads that share a title are what a bad import leaves.
   | { status: 'duplicates'; titles: string[] }
   | { status: 'no-remote' | 'conflict' | 'busy' | 'stuck' }
 
+// Long text is only said to have changed, without its values.
 export interface FieldChange {
   field: string
   from?: string | number
   to?: string | number
 }
 
-export interface UnsentBead {
+export interface ChangedBead {
   id: string
   title: string
   kind: 'added' | 'removed' | 'modified'
@@ -97,7 +107,8 @@ export interface UnsentBead {
 }
 
 // What differs from the remote as of the last sync. Never: nothing was ever sent.
-export type Unsent = { status: 'compared'; beads: UnsentBead[] } | { status: 'no-remote' | 'never' }
+export type Unsent =
+  { status: 'compared'; beads: ChangedBead[] } | { status: 'no-remote' | 'never' }
 
 // An empty assignee is nobody. A reason goes with closing.
 export type BeadChange =

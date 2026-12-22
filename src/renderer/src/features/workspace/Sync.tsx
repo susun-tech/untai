@@ -1,12 +1,13 @@
-import type { Project, Unsent, UnsentBead } from '@shared/types'
+import type { Project, Unsent } from '@shared/types'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
 import { CloudSyncIcon, FileDiffIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, IconButton } from '@renderer/components/ui'
-import { agoLabel, fieldChangeLabel } from '@renderer/lib/labels'
+import { agoLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
 import { useSyncing } from '@renderer/store/syncing'
 import { useWorkspace } from '@renderer/store/workspace'
+import { ChangeRow } from './ChangeRow'
 
 export function SyncButton({ project }: { project: Project }): React.JSX.Element {
   const running = useSyncing((s) => s.running.includes(project.path))
@@ -95,12 +96,16 @@ function Changes({
         <ul className="min-h-0 overflow-y-auto px-1">
           {beads.map((bead) => (
             <li key={bead.id}>
-              <Change
+              <ChangeRow
                 bead={bead}
-                onOpen={() => {
-                  select(bead.id)
-                  onClose()
-                }}
+                onOpen={
+                  bead.kind === 'removed'
+                    ? undefined
+                    : () => {
+                        select(bead.id)
+                        onClose()
+                      }
+                }
               />
             </li>
           ))}
@@ -131,37 +136,5 @@ function Changes({
         </Button>
       </div>
     </div>
-  )
-}
-
-const KINDS = { added: 'New', removed: 'Deleted', modified: 'Edited' }
-
-function Change({ bead, onOpen }: { bead: UnsentBead; onOpen: () => void }): React.JSX.Element {
-  const { id, title, kind, changes } = bead
-  const text = (
-    <>
-      <span className="flex gap-2">
-        <span className="truncate" title={title}>
-          {title}
-        </span>
-        <span className="ml-auto shrink-0 font-mono text-[11px] leading-5 text-muted">{id}</span>
-      </span>
-      {(changes.length > 0 ? changes.map(fieldChangeLabel) : [KINDS[kind]]).map((line) => (
-        <span key={line} className="block text-[12px] wrap-anywhere text-muted">
-          {line}
-        </span>
-      ))}
-    </>
-  )
-  return kind === 'removed' ? (
-    <div className="px-2 py-1.5">{text}</div>
-  ) : (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="focus-ring block w-full cursor-pointer rounded-[6px] px-2 py-1.5 text-left ring-within hover:bg-ink/5"
-    >
-      {text}
-    </button>
   )
 }
