@@ -1,4 +1,4 @@
-import type { BeadChange, Replaced } from '@shared/types'
+import type { BeadChange, FieldChange, Replaced } from '@shared/types'
 
 export const PRIORITIES = [
   { value: '0', label: 'P0 Critical' },
@@ -30,11 +30,36 @@ export function changeLabel({ field, value }: BeadChange): string {
   return `Priority set to ${PRIORITIES[value]?.label ?? value}`
 }
 
-const FIELDS: Record<string, string> = { issue_type: 'Type', close_reason: 'Reason for closing' }
+const FIELDS: Record<string, string> = {
+  issue_type: 'Type',
+  close_reason: 'Reason for closing',
+  due_at: 'Due'
+}
+
+const fieldLabel = (field: string): string => FIELDS[field] ?? statusLabel(field)
+
+function valueLabel(field: string, value: string | number | undefined): string {
+  if (field === 'priority') return `P${value ?? 0}`
+  if (value === undefined || value === '') return field === 'assignee' ? 'Unassigned' : 'None'
+  return field === 'due_at'
+    ? dateLabel(String(value))
+    : field === 'assignee'
+      ? String(value)
+      : statusLabel(String(value))
+}
+
+const SHORT = ['status', 'priority', 'assignee', 'issue_type', 'due_at']
+
+// Priority: P2 → P0. Text is only said to be edited.
+export function fieldChangeLabel({ field, from, to }: FieldChange): string {
+  const name = fieldLabel(field)
+  if (!SHORT.includes(field)) return `${name} edited`
+  return `${name}: ${valueLabel(field, from)} → ${valueLabel(field, to)}`
+}
 
 // Priority and assignee on app-1
 export function replacedLabel({ id, fields }: Replaced): string {
-  const names = fields.map((field) => FIELDS[field] ?? statusLabel(field))
+  const names = fields.map(fieldLabel)
   const [first, ...rest] = names
   const all = [first, ...rest.map((name) => name.charAt(0).toLowerCase() + name.slice(1))]
   return `${all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : first} on ${id}`

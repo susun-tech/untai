@@ -76,6 +76,23 @@ export type SyncResult =
   | { status: 'duplicates'; titles: string[] }
   | { status: 'no-remote' | 'conflict' | 'busy' | 'stuck' }
 
+export interface FieldChange {
+  field: string
+  from?: string | number
+  to?: string | number
+}
+
+export interface UnsentBead {
+  id: string
+  title: string
+  kind: 'added' | 'removed' | 'modified'
+  // Empty when bd says a bead changed, but not in a field it shows, like what blocks it.
+  changes: FieldChange[]
+}
+
+// What differs from the remote as of the last sync. Never: nothing was ever sent.
+export type Unsent = { status: 'compared'; beads: UnsentBead[] } | { status: 'no-remote' | 'never' }
+
 // An empty assignee is nobody. A reason goes with closing.
 export type BeadChange =
   | { field: 'status'; value: string; reason?: string }

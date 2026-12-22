@@ -1,4 +1,4 @@
-import type { Bead, BeadChange, Replaced, SyncResult } from '@shared/types'
+import type { Bead, BeadChange, BeadDetail, FieldChange, Replaced, SyncResult } from '@shared/types'
 
 export const MIN_BD = '1.4.0'
 
@@ -48,6 +48,39 @@ export function syncResult(code: number, stdout: string, stderr: string): SyncRe
   const { status } = JSON.parse(stdout) as { status?: string }
   if (status === 'no-remote') return { status }
   return status === 'ok' ? { status: 'synced', replaced: replacedIn(stderr) } : null
+}
+
+interface DiffRow {
+  IssueID: string
+  DiffType: 'added' | 'removed' | 'modified'
+  OldValue: { title: string } | null
+  NewValue: { title: string } | null
+}
+
+// `bd diff --json` answers in words, not JSON, when nothing differs.
+export function diffRows(stdout: string): DiffRow[] {
+  return stdout.trimStart().startsWith('No changes') ? [] : (JSON.parse(stdout) as DiffRow[])
+}
+
+const COMPARED = [
+  'title',
+  'status',
+  'priority',
+  'assignee',
+  'issue_type',
+  'due_at',
+  'description',
+  'design',
+  'acceptance_criteria',
+  'notes'
+] as const
+
+export function fieldChanges(before: BeadDetail, now: BeadDetail): FieldChange[] {
+  return COMPARED.filter((field) => (before[field] ?? '') !== (now[field] ?? '')).map((field) => ({
+    field,
+    from: before[field],
+    to: now[field]
+  }))
 }
 
 const plain = (title: string): string =>

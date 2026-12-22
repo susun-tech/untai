@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Bead, BeadChange } from '@shared/types'
+import type { Bead, BeadChange, BeadDetail } from '@shared/types'
 import {
   changeFlag,
   checkedId,
+  diffRows,
   failureMessage,
+  fieldChanges,
   isAtLeast,
   parseVersion,
   sharedTitles,
@@ -108,5 +110,21 @@ describe('sharedTitles', () => {
     ])
     expect(sharedTitles([bead('A'), bead('A', 'Duplicate of app-1')])).toEqual([])
     expect(sharedTitles([bead('A'), bead('A', 'Done')])).toEqual(['A'])
+  })
+})
+
+describe('unsent changes', () => {
+  it('reads a diff, or the words bd has for none', () => {
+    expect(diffRows('No changes between origin/main and HEAD\n')).toEqual([])
+    expect(diffRows('[{"IssueID":"app-1","DiffType":"removed"}]')).toHaveLength(1)
+  })
+
+  it('compares fields, taking a missing one and an empty one as the same', () => {
+    const before = { title: 'A', priority: 2, updated_at: '1' } as BeadDetail
+    const now = { title: 'A', priority: 0, assignee: 'Dewi', notes: '', updated_at: '2' }
+    expect(fieldChanges(before, now as BeadDetail)).toEqual([
+      { field: 'priority', from: 2, to: 0 },
+      { field: 'assignee', from: undefined, to: 'Dewi' }
+    ])
   })
 })

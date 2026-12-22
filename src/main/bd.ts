@@ -4,12 +4,22 @@ import { execFile } from 'child_process'
 import { accessSync, constants, statSync } from 'fs'
 import { homedir } from 'os'
 import { delimiter, join } from 'path'
-import type { BeadChange, BeadDetail, Bead, NewBead, ProjectData, SyncResult } from '@shared/types'
+import type {
+  BeadChange,
+  BeadDetail,
+  Bead,
+  NewBead,
+  ProjectData,
+  SyncResult,
+  Unsent
+} from '@shared/types'
 import {
   MIN_BD,
   changeFlag,
   checkedId,
+  diffRows,
   failureMessage,
+  fieldChanges,
   isAtLeast,
   parseVersion,
   sharedTitles,
@@ -173,6 +183,45 @@ export async function change(project: string, id: string, to: BeadChange): Promi
 
 export async function comment(project: string, id: string, text: string): Promise<void> {
   await write(project, ['comments', 'add', checkedId(id), '--file=-'], text)
+}
+
+// `bd diff` says which beads differ from the last sync but little about how, so each changed bead
+// is read as it was then and as it is now. It misses labels, comments and parents.
+export async function unsent(project: string): Promise<Unsent> {
+  const remotes = await read<{ name: string }[] | null>(project, ['dolt', 'remote', 'list'])
+  const remote = remotes?.find(({ name }) => name === 'origin') ?? remotes?.[0]
+  if (!remote) return { status: 'no-remote' }
+  const { branch } = await read<{ branch: string }>(project, ['vc', 'status'])
+  const synced = `${checkedId(remote.name)}/${checkedId(branch)}`
+  const { code, stdout, stderr } = await queued(project, () =>
+    run(project, ['diff', synced, 'HEAD', '--json', '--readonly'], 60_000)
+  )
+  if (code !== 0) {
+    const message = failureMessage(stdout, stderr)
+    if (message.includes('branch not found')) return { status: 'never' }
+    throw new Error(message)
+  }
+  const rows = diffRows(stdout)
+  const changed = rows.filter((row) => row.DiffType === 'modified').map((r) => checkedId(r.IssueID))
+  const at = async (...when: string[]): Promise<Map<string, BeadDetail>> => {
+    if (changed.length === 0) return new Map()
+    const beads = await read<BeadDetail[]>(project, ['show', ...changed, ...when])
+    return new Map(beads.map((bead) => [bead.id, bead]))
+  }
+  const before = await at(`--as-of=${synced}`)
+  const now = await at()
+  return {
+    status: 'compared',
+    beads: rows.map(({ IssueID: id, DiffType: kind, OldValue, NewValue }) => {
+      const [was, is] = [before.get(id), now.get(id)]
+      return {
+        id,
+        kind,
+        title: (NewValue ?? OldValue)?.title ?? id,
+        changes: was && is ? fieldChanges(was, is) : []
+      }
+    })
+  }
 }
 
 // Never forces, and never sets up a remote: `bd sync` would adopt git's origin by itself. It has a

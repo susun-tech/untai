@@ -20,6 +20,7 @@ const api: Api = {
     create: (project, bead) => invoke('beads:create', project, bead),
     change: (project, id, change) => invoke('beads:change', project, id, change),
     comment: (project, id, text) => invoke('beads:comment', project, id, text),
+    unsent: (project) => invoke('beads:unsent', project),
     sync: (project, anyway) => invoke('beads:sync', project, anyway)
   },
   onChanged: (listener) => {
