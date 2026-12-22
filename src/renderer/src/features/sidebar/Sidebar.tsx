@@ -29,10 +29,12 @@ import {
 } from '@renderer/components/ui-sdk/menu'
 import {
   CLOSED,
+  NO_EPIC,
   percentOf,
   sortEpics,
   type Epic,
   type EpicSort,
+  type Progress,
   type View
 } from '@renderer/features/board/model'
 import { useSorting } from '@renderer/store/sorting'
@@ -58,12 +60,14 @@ const SORTS: { value: string; label: string; sort: EpicSort }[] = [
 export function Sidebar({
   project,
   epics,
+  loose,
   counts,
   onNew,
   onSearch
 }: {
   project: Project
   epics: Epic[]
+  loose: Progress
   counts: Counts
   onNew: () => void
   onSearch: () => void
@@ -128,6 +132,15 @@ export function Sidebar({
             )}
           </Row>
         ))}
+        {epics.length > 0 && loose.total > 0 && (
+          <Row current={isShown({ kind: 'loose' })} onClick={() => show({ kind: 'loose' })}>
+            <ProgressRing done={loose.done} total={loose.total} />
+            <span className="truncate text-muted">{NO_EPIC}</span>
+            <span aria-hidden className="ml-auto text-[12px] text-muted tabular-nums">
+              {percentOf(loose)}%
+            </span>
+          </Row>
+        )}
         {epics.length === 0 && <p className="px-2 py-1 text-muted">No epics yet.</p>}
         {closed > 0 && (
           <button

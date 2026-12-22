@@ -63,3 +63,28 @@ test('epics sort by completion in the overview and the sidebar, and stay that wa
   await expect(main.getByText('1 of 2 closed')).toBeVisible()
   await expect(page.getByRole('searchbox')).toHaveValue('')
 })
+
+test('beads with no epic have a row of their own, always last', async () => {
+  const { page } = t
+  const main = page.getByRole('main')
+  const nav = page.getByRole('navigation', { name: 'Project' })
+  const rows = main.locator('tbody tr')
+  await nav.getByRole('button', { name: /^All epics/ }).click()
+  await expect(rows).toHaveCount(4)
+  await expect(nav.getByRole('button', { name: /No epic/ })).toHaveCount(0)
+
+  const alone = ledger.add('Alone')
+  ledger.add('Under alone', `--parent=${alone}`)
+  await expect(rows.last()).toHaveText(/No epic.*0%.*0 of 2/)
+  await main.getByRole('columnheader', { name: 'Completion' }).getByRole('button').click()
+  await expect(rows.last()).toHaveText(/No epic/)
+  await page.getByRole('searchbox').fill('half')
+  await expect(rows).toHaveCount(1)
+  await page.getByRole('searchbox').fill('no epic')
+  await rows.getByRole('button', { name: 'No epic' }).click()
+
+  await expect(main.getByRole('heading', { name: 'No epic', exact: true })).toBeVisible()
+  await expect(main.getByText('0 of 2 closed')).toBeVisible()
+  await expect(main.locator('[data-bead]')).toHaveCount(2)
+  await expect(nav.getByRole('button', { name: /No epic/ })).toHaveAttribute('aria-current', 'page')
+})

@@ -10,13 +10,16 @@ import { List } from '@renderer/features/board/List'
 import { TextFilter, Toolbar } from '@renderer/features/board/Toolbar'
 import {
   CLOSED,
+  NO_EPIC,
   beadsIn,
   columnsOf,
   indexBeads,
   isFiltering,
   isOverdue,
   matches,
+  matchesText,
   passes,
+  progressOf,
   treeOf
 } from '@renderer/features/board/model'
 import { Epics } from '@renderer/features/epics/Epics'
@@ -27,7 +30,13 @@ import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Breadcrumb } from './Breadcrumb'
 
-const TITLES = { active: 'Active', ready: 'Ready to start', all: 'All beads', epics: 'All epics' }
+const TITLES = {
+  active: 'Active',
+  ready: 'Ready to start',
+  all: 'All beads',
+  epics: 'All epics',
+  loose: NO_EPIC
+}
 
 // A click on one of these does something of its own, so it leaves the open bead alone.
 const CONTROLS = 'button, a, input, [role="treeitem"], aside, [role="alert"], [role="separator"]'
@@ -126,6 +135,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   )
 
   const epic = view.kind === 'epic' ? index.byId.get(view.id) : undefined
+  const inEpics = view.kind === 'epic' || view.kind === 'loose'
+  const loose = useMemo(() => progressOf(index.loose), [index])
   const title = view.kind === 'epic' ? (epic?.title ?? view.id) : TITLES[view.kind]
   const open = selected ? index.byId.get(selected) : undefined
   const summary = useMemo(() => {
@@ -133,10 +144,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     const startable = inView.filter((bead) => ready.has(bead.id)).length
     if (view.kind === 'epics') return `${counts.epics} open`
     if (view.kind === 'ready') return `${startable} ready`
-    const progress =
-      view.kind === 'epic' ? `${done} of ${inView.length} closed` : `${inView.length - done} open`
+    const progress = inEpics ? `${done} of ${inView.length} closed` : `${inView.length - done} open`
     return `${progress} · ${startable} ready`
-  }, [inView, ready, view, counts.epics])
+  }, [inView, inEpics, ready, view, counts.epics])
   const late = inView.filter((bead) => isOverdue(bead)).length
 
   return (
@@ -152,6 +162,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       <Sidebar
         project={project}
         epics={index.epics}
+        loose={loose}
         counts={counts}
         onNew={() => setDialog('new')}
         onSearch={() => setDialog('palette')}
@@ -164,7 +175,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         >
           <div className="@container shrink-0">
             <header className="flex h-11 items-center gap-2 px-4 app-drag">
-              <Breadcrumb project={project} title={title} inEpics={view.kind === 'epic'} />
+              <Breadcrumb project={project} title={title} inEpics={inEpics} />
               {epic && (
                 <IconButton
                   label="About this epic"
@@ -237,6 +248,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               {view.kind === 'epics' ? (
                 <Epics
                   epics={index.epics.filter(({ bead }) => matches(bead, search))}
+                  loose={index.epics.length > 0 && matchesText(NO_EPIC, search) ? loose : null}
                   searching={search !== ''}
                 />
               ) : empty && layout !== 'board' ? (

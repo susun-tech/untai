@@ -1,8 +1,12 @@
 import type { Bead } from '@shared/types'
 
-export type View = { kind: 'all' | 'active' | 'ready' | 'epics' } | { kind: 'epic'; id: string }
+// Loose beads are the ones with no epic above them.
+export type View =
+  { kind: 'all' | 'active' | 'ready' | 'epics' | 'loose' } | { kind: 'epic'; id: string }
 
 export const CLOSED = 'closed'
+
+export const NO_EPIC = 'No epic'
 
 // The columns always shown, in order. A project's other statuses (deferred, its own) get one only
 // while they hold something.
@@ -24,6 +28,7 @@ export interface Index {
   progress: Map<string, Progress>
   // The epics with nothing above them, which the sidebar lists. An epic inside another is a card.
   epics: Epic[]
+  loose: Bead[]
 }
 
 export const EPIC_SORTS = ['title', 'priority', 'status', 'completion'] as const
@@ -76,6 +81,11 @@ function descendants(id: string, children: Map<string, Bead[]>): Bead[] {
   return [...found.values()]
 }
 
+export const progressOf = (beads: Bead[]): Progress => ({
+  done: beads.filter((bead) => bead.status === CLOSED).length,
+  total: beads.length
+})
+
 export function indexBeads(beads: Bead[]): Index {
   const byId = new Map(beads.map((bead) => [bead.id, bead]))
   const children = new Map<string, Bead[]>()
@@ -86,16 +96,18 @@ export function indexBeads(beads: Bead[]): Index {
     else children.set(bead.parent, [bead])
   }
   const progress = new Map<string, Progress>()
+  const inEpics = new Set<Bead>()
   for (const id of children.keys()) {
     const inside = descendants(id, children)
-    const done = inside.filter((bead) => bead.status === CLOSED).length
-    progress.set(id, { done, total: inside.length })
+    progress.set(id, progressOf(inside))
+    if (byId.get(id)?.issue_type === 'epic') for (const bead of inside) inEpics.add(bead)
   }
   const epics = beads
     .filter((bead) => isTopEpic(bead, byId))
     .map((bead) => ({ bead, ...(progress.get(bead.id) ?? { done: 0, total: 0 }) }))
     .sort((a, b) => a.bead.priority - b.bead.priority || a.bead.title.localeCompare(b.bead.title))
-  return { byId, children, progress, epics }
+  const loose = beads.filter((bead) => !inEpics.has(bead) && !isTopEpic(bead, byId))
+  return { byId, children, progress, epics, loose }
 }
 
 // The open beads that stop this one from starting.
@@ -107,14 +119,15 @@ export function openBlockers(bead: Bead, byId: Map<string, Bead>): Bead[] {
 }
 
 // Every word typed must be somewhere in the bead's id, title, labels or assignee.
-export function matches(bead: Bead, query: string): boolean {
-  const text = [bead.id, bead.title, bead.assignee ?? '', ...(bead.labels ?? [])]
-    .join(' ')
-    .toLowerCase()
+export const matches = (bead: Bead, query: string): boolean =>
+  matchesText([bead.id, bead.title, bead.assignee ?? '', ...(bead.labels ?? [])].join(' '), query)
+
+export function matchesText(text: string, query: string): boolean {
+  const within = text.toLowerCase()
   return query
     .toLowerCase()
     .split(/\s+/)
-    .every((word) => text.includes(word))
+    .every((word) => within.includes(word))
 }
 
 // A date alone is midnight as that day starts, and what is due today isn't late yet.
@@ -192,12 +205,13 @@ export function peopleIn(beads: Bead[]): Choice[] {
 export function beadsIn(
   view: View,
   beads: Bead[],
-  { byId, children }: Index,
+  { byId, children, loose }: Index,
   ready: ReadonlySet<string>,
   withTopEpics = false
 ): Bead[] {
   if (view.kind === 'epic') return descendants(view.id, children)
   if (view.kind === 'epics') return []
+  if (view.kind === 'loose') return loose
   return beads.filter((bead) => {
     if (!withTopEpics && isTopEpic(bead, byId)) return false
     if (view.kind === 'ready') return ready.has(bead.id)

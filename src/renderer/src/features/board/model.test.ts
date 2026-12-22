@@ -56,6 +56,20 @@ describe('epics', () => {
     expect(ids(beadsIn({ kind: 'epic', id: 'a' }, loop, indexBeads(loop), NONE))).toEqual(['b'])
   })
 
+  it('leave the beads with no epic above them, at any depth, as loose', () => {
+    const some = [
+      bead('epic', { issue_type: 'epic' }),
+      bead('in', { parent: 'epic' }),
+      bead('deep', { parent: 'in' }),
+      bead('alone', { status: 'closed' }),
+      bead('under', { parent: 'alone' }),
+      bead('lost', { parent: 'gone' })
+    ]
+    const index = indexBeads(some)
+    expect(ids(index.loose)).toEqual(['alone', 'under', 'lost'])
+    expect(ids(beadsIn({ kind: 'loose' }, some, index, NONE))).toEqual(['alone', 'under', 'lost'])
+  })
+
   it('whose parent is missing still show in the sidebar', () => {
     expect(
       indexBeads([bead('x', { issue_type: 'epic', parent: 'gone' })]).epics.map((e) => e.bead.id)

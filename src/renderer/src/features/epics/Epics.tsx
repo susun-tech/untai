@@ -4,10 +4,13 @@ import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import { ShortId } from '@renderer/features/board/Card'
 import {
   CLOSED,
+  NO_EPIC,
   percentOf,
   sortEpics,
   type Epic,
-  type EpicSort
+  type EpicSort,
+  type Progress,
+  type View
 } from '@renderer/features/board/model'
 import { statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
@@ -24,9 +27,12 @@ const COLUMNS: { by: EpicSort['by']; label: string; className?: string }[] = [
 
 export function Epics({
   epics,
+  loose,
   searching
 }: {
   epics: Epic[]
+  // The beads in none of them, unless the filter leaves those out.
+  loose: Progress | null
   searching: boolean
 }): React.JSX.Element {
   const sort = useSorting((s) => s.sorts.overview)
@@ -76,6 +82,7 @@ export function Epics({
           {shown.map((epic) => (
             <Row key={epic.bead.id} epic={epic} />
           ))}
+          {loose && loose.total > 0 && <LooseRow progress={loose} />}
         </tbody>
       </table>
       {shown.length === 0 && (
@@ -103,26 +110,13 @@ export function Epics({
 const CELL = 'h-11 border-t border-line/60 px-3'
 
 function Row({ epic }: { epic: Epic }): React.JSX.Element {
-  const { bead, done, total } = epic
-  const { show, setQuery } = useWorkspace.getState()
-  const percent = percentOf(epic)
+  const { bead } = epic
   return (
     <tr className="relative hover:bg-ink/5">
       <td className={CELL}>
         <span className="flex items-center gap-2">
           <ShortId id={bead.id} className="w-14 shrink-0 truncate text-muted @max-xl:hidden" />
-          <button
-            type="button"
-            title={bead.title}
-            onClick={() => {
-              // The filter found the epic; it would hide most of what is inside.
-              setQuery('')
-              show({ kind: 'epic', id: bead.id })
-            }}
-            className="min-w-0 cursor-pointer truncate text-left outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
-          >
-            {bead.title}
-          </button>
+          <Open view={{ kind: 'epic', id: bead.id }} title={bead.title} />
         </span>
       </td>
       <td className={cn(CELL, '@max-xl:hidden')}>
@@ -137,23 +131,76 @@ function Row({ epic }: { epic: Epic }): React.JSX.Element {
         </span>
       </td>
       <td className={CELL}>
-        {percent === null ? (
-          <span className="text-muted">No beads</span>
-        ) : (
-          <span className="flex items-center gap-2 tabular-nums">
-            <span aria-hidden className="h-1.5 min-w-0 flex-1 rounded-full bg-line @max-xl:hidden">
-              <span
-                className="block h-full rounded-full bg-accent"
-                style={{ width: `${(100 * done) / total}%` }}
-              />
-            </span>
-            <span className="w-9 shrink-0 text-right">{percent}%</span>
-            <span className="w-16 shrink-0 text-right text-[12px] text-muted">
-              {done} of {total}
-            </span>
-          </span>
-        )}
+        <Completion progress={epic} />
       </td>
     </tr>
+  )
+}
+
+// Always last, whatever the order: it isn't an epic, and has no priority or status.
+function LooseRow({ progress }: { progress: Progress }): React.JSX.Element {
+  return (
+    <tr className="relative hover:bg-ink/5">
+      <td className={CELL}>
+        <span className="flex items-center gap-2">
+          <span className="w-14 shrink-0 @max-xl:hidden" />
+          <Open view={{ kind: 'loose' }} title={NO_EPIC} className="text-muted" />
+        </span>
+      </td>
+      <td className={cn(CELL, '@max-xl:hidden')} />
+      <td className={cn(CELL, '@max-2xl:hidden')} />
+      <td className={CELL}>
+        <Completion progress={progress} />
+      </td>
+    </tr>
+  )
+}
+
+function Open({
+  view,
+  title,
+  className
+}: {
+  view: View
+  title: string
+  className?: string
+}): React.JSX.Element {
+  const { show, setQuery } = useWorkspace.getState()
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={() => {
+        // The filter found this row; it would hide most of what is inside.
+        setQuery('')
+        show(view)
+      }}
+      className={cn(
+        'min-w-0 cursor-pointer truncate text-left outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent',
+        className
+      )}
+    >
+      {title}
+    </button>
+  )
+}
+
+function Completion({ progress }: { progress: Progress }): React.JSX.Element {
+  const { done, total } = progress
+  const percent = percentOf(progress)
+  if (percent === null) return <span className="text-muted">No beads</span>
+  return (
+    <span className="flex items-center gap-2 tabular-nums">
+      <span aria-hidden className="h-1.5 min-w-0 flex-1 rounded-full bg-line @max-xl:hidden">
+        <span
+          className="block h-full rounded-full bg-accent"
+          style={{ width: `${(100 * done) / total}%` }}
+        />
+      </span>
+      <span className="w-9 shrink-0 text-right">{percent}%</span>
+      <span className="w-16 shrink-0 text-right text-[12px] text-muted">
+        {done} of {total}
+      </span>
+    </span>
   )
 }
