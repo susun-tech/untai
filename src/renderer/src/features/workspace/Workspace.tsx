@@ -39,7 +39,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const { beads, ready, loading, loaded, error, view, layout, query, filters, selected, expanded } =
     useWorkspace()
   const sort = useSorting((s) => s.beads)
-  const { load, select, setExpanded, setLayout } = useWorkspace.getState()
+  const { load, select, setExpanded, setLayout, undo } = useWorkspace.getState()
   const [dialog, setDialog] = useState<'new' | 'palette' | null>(null)
 
   useEffect(() => {
@@ -59,6 +59,13 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         setDialog('palette')
         return
       }
+      // While typing, it takes back the typing.
+      if (event.key === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+        if (dialog || isTyping(event.target)) return
+        event.preventDefault()
+        void undo()
+        return
+      }
       if (dialog || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'Escape') {
         if (expanded) setExpanded(false)
@@ -70,7 +77,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dialog, expanded, select, setExpanded])
+  }, [dialog, expanded, select, setExpanded, undo])
 
   // Opening or widening the panel narrows the board, which can push the bead's own card out of
   // sight. Done once here as well, since the observer's first report comes a frame late.

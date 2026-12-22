@@ -29,6 +29,7 @@ export interface Bead {
   created_by?: string
   updated_at: string
   closed_at?: string
+  close_reason?: string
   due_at?: string
 }
 
@@ -45,7 +46,6 @@ export interface BeadDetail extends Omit<Bead, 'dependencies'> {
   design?: string
   acceptance_criteria?: string
   notes?: string
-  close_reason?: string
   comments?: Comment[]
   dependencies?: (Pick<Bead, 'id' | 'title' | 'status'> & { dependency_type: string })[]
 }
@@ -64,6 +64,8 @@ export interface NewBead {
   parent: string | null
 }
 
-// An empty assignee is nobody.
+// An empty assignee is nobody. A reason goes with closing.
 export type BeadChange =
-  { field: 'status' | 'assignee'; value: string } | { field: 'priority'; value: number }
+  | { field: 'status'; value: string; reason?: string }
+  | { field: 'assignee'; value: string }
+  | { field: 'priority'; value: number }

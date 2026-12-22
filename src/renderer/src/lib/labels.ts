@@ -1,3 +1,5 @@
+import type { BeadChange } from '@shared/types'
+
 export const PRIORITIES = [
   { value: '0', label: 'P0 Critical' },
   { value: '1', label: 'P1 High' },
@@ -20,6 +22,12 @@ export const STATUSES = ['open', 'in_progress', 'blocked', 'deferred', 'closed']
 export function statusLabel(status: string): string {
   const words = status.replace(/[_-]+/g, ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+export function changeLabel({ field, value }: BeadChange): string {
+  if (field === 'status') return `Moved to ${statusLabel(value)}`
+  if (field === 'assignee') return value ? `Assigned to ${value}` : 'Unassigned'
+  return `Priority set to ${PRIORITIES[value]?.label ?? value}`
 }
 
 const DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })

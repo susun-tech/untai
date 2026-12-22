@@ -130,7 +130,12 @@ export async function create(project: string, bead: NewBead): Promise<string> {
 
 export async function change(project: string, id: string, to: BeadChange): Promise<void> {
   // Closing has its own command, which refuses while something still blocks the bead.
-  if (to.field === 'status' && to.value === 'closed') await write(project, ['close', checkedId(id)])
+  if (to.field === 'status' && to.value === 'closed')
+    await write(
+      project,
+      ['close', checkedId(id), ...(to.reason ? ['--reason-file=-'] : [])],
+      to.reason
+    )
   else await write(project, ['update', checkedId(id), changeFlag(to)])
 }
 

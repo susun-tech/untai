@@ -30,13 +30,11 @@ export function Board({
   const change = useWorkspace((s) => s.change)
   const selected = useWorkspace((s) => s.selected)
   const [drag, setDrag] = useState<{ bead: Bead; over: string | null } | null>(null)
-  const [said, setSaid] = useState('')
   // Beside an open bead only whole columns show, or the board looks as if it runs under the panel.
   const whole = selected !== null
 
   const move = (bead: Bead, status: string): void => {
     if (status === bead.status) return
-    setSaid(`${bead.id} moved to ${statusLabel(status)}`)
     void change(bead.id, { field: 'status', value: status })
   }
 
@@ -114,9 +112,6 @@ export function Board({
             />
           </section>
         ))}
-        <p role="status" className="sr-only">
-          {said}
-        </p>
       </div>
     </div>
   )

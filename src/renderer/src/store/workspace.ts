@@ -1,6 +1,7 @@
 import type { Bead, BeadChange, NewBead, Project } from '@shared/types'
 import { toast } from '@ui-sdk/react/toast'
 import { create } from 'zustand'
+import { changeLabel } from '@renderer/lib/labels'
 import { NO_FILTERS, type Filters, type View } from '@renderer/features/board/model'
 
 export type Layout = 'board' | 'list' | 'hierarchy'
@@ -27,6 +28,8 @@ interface WorkspaceState {
   leave: () => void
   load: () => Promise<void>
   change: (id: string, change: BeadChange) => Promise<void>
+  // Puts back the last change made here that is not undone yet.
+  undo: () => Promise<void>
   add: (bead: NewBead) => Promise<void>
   comment: (id: string, text: string) => Promise<boolean>
   show: (view: View) => void
@@ -58,6 +61,31 @@ const reason = (error: unknown): string => (error instanceof Error ? error.messa
 // back what it changed, so its result is dropped and the write's own load follows.
 let epoch = 0
 
+interface Made {
+  id: string
+  title: string
+  from: BeadChange
+  to: BeadChange
+}
+
+// What was changed here since the project opened, oldest first.
+let made: Made[] = []
+
+// One notice, so each change takes the place of the one before.
+const CHANGED = 'changed'
+
+const forget = (): void => {
+  made = []
+  toast.dismiss(CHANGED)
+}
+
+// The change that would put a field back as it is now. bd drops the reason when a bead reopens.
+function current(bead: Bead, field: BeadChange['field']): BeadChange {
+  if (field === 'status') return { field, value: bead.status, reason: bead.close_reason }
+  if (field === 'assignee') return { field, value: bead.assignee ?? '' }
+  return { field, value: bead.priority }
+}
+
 export const useWorkspace = create<WorkspaceState>()((set, get) => {
   // Runs a write, then reads everything back, whether or not it worked.
   async function write(failure: string, run: (path: string) => Promise<unknown>): Promise<boolean> {
@@ -78,6 +106,34 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     return worked
   }
 
+  // Shown at once; the load after the write has the last word.
+  function save(failure: string, id: string, to: BeadChange, done: () => void): Promise<boolean> {
+    set((s) => ({
+      beads: s.beads.map((b) => (b.id === id ? { ...b, [to.field]: to.value } : b))
+    }))
+    return write(failure, async (path) => {
+      await window.api.beads.change(path, id, to)
+      if (get().project?.path === path) done()
+    })
+  }
+
+  async function putBack(change: Made): Promise<void> {
+    if (!made.includes(change)) return
+    made = made.filter((one) => one !== change)
+    const { id, title, from, to } = change
+    const failure = `Couldn’t undo the change to ${id}`
+    const bead = get().beads.find((b) => b.id === id)
+    if (!bead || current(bead, to.field).value !== to.value) {
+      toast.dismiss(CHANGED)
+      toast.error(failure, { description: 'It has changed again since.' })
+      return
+    }
+    const worked = await save(failure, id, from, () =>
+      toast(`Undone. ${changeLabel(from)}`, { id: CHANGED, description: title, action: undefined })
+    )
+    if (!worked) toast.dismiss(CHANGED)
+  }
+
   return {
     ...EMPTY,
     project: null,
@@ -86,11 +142,13 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
 
     open: (project) => {
       epoch++
+      forget()
       set({ ...EMPTY, project })
       void get().load()
     },
     leave: () => {
       epoch++
+      forget()
       set({ ...EMPTY, project: null })
     },
     load: async () => {
@@ -113,12 +171,26 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         if (started === epoch) set({ loading: false, error: reason(error) })
       }
     },
-    change: async (id, change) => {
-      // Shown at once; the load after the write has the last word.
-      set((s) => ({
-        beads: s.beads.map((b) => (b.id === id ? { ...b, [change.field]: change.value } : b))
-      }))
-      await write(`Couldn’t change ${id}`, (path) => window.api.beads.change(path, id, change))
+    change: async (id, to) => {
+      const bead = get().beads.find((b) => b.id === id)
+      if (!bead) return
+      const change = { id, title: bead.title, from: current(bead, to.field), to }
+      made.push(change)
+      const worked = await save(`Couldn’t change ${id}`, id, to, () => {
+        // Undone already, by the keyboard, before it was even saved.
+        if (!made.includes(change)) return
+        toast(changeLabel(to), {
+          id: CHANGED,
+          description: bead.title,
+          duration: 8000,
+          action: { label: 'Undo', dismiss: false, onAction: () => void putBack(change) }
+        })
+      })
+      if (!worked) made = made.filter((one) => one !== change)
+    },
+    undo: async () => {
+      const last = made.at(-1)
+      if (last) await putBack(last)
     },
     add: async (bead) => {
       await write('Couldn’t create the bead', async (path) => {

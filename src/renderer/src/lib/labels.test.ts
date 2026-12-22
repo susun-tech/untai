@@ -1,10 +1,17 @@
 import { expect, it } from 'vitest'
-import { TYPES, agoLabel, dateLabel, statusLabel } from './labels'
+import { TYPES, agoLabel, changeLabel, dateLabel, statusLabel } from './labels'
 
 it('names a status or a type bd has and Untai does not list', () => {
   expect(statusLabel('in_progress')).toBe('In progress')
   expect(statusLabel('decision')).toBe('Decision')
   for (const { value, label } of TYPES) expect(statusLabel(value)).toBe(label)
+})
+
+it('says what a change did', () => {
+  expect(changeLabel({ field: 'status', value: 'in_progress' })).toBe('Moved to In progress')
+  expect(changeLabel({ field: 'assignee', value: 'Dewi' })).toBe('Assigned to Dewi')
+  expect(changeLabel({ field: 'assignee', value: '' })).toBe('Unassigned')
+  expect(changeLabel({ field: 'priority', value: 0 })).toBe('Priority set to P0 Critical')
 })
 
 it('says how long ago something was, then its date after a month', () => {
