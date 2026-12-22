@@ -1,40 +1,106 @@
-# Untai
+<p align="center">
+  <img src="docs/images/logo.svg" alt="Untai" width="370">
+</p>
 
-A desktop board for [beads](https://github.com/gastownhall/beads) (`bd`) issue databases. _Untai_ is Malay for a strand, as of beads.
+<p align="center">
+  A desktop board for <a href="https://github.com/gastownhall/beads">beads</a> (<code>bd</code>) issue databases.<br>
+  Board, list and hierarchy, epics, memories and sync, in one window.
+</p>
 
-Open a folder that uses beads and Untai shows its work as a board, a list or a tree of what is inside what, with its epics in the sidebar. **All epics** lists them with how complete each one is, and sorts by it. Filter a view by priority, type, label, assignee or what is overdue, and sort it. Drag a card to change its status, open one to read and comment, or press `C` to write a new one. **Memories** shows and searches what `bd remember` has saved.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.png">
+  <img src="docs/images/board-light.png" alt="Untai showing a shop's beads as a board: Open, In progress, Blocked and Closed columns of cards, with the views and the epics' progress in the sidebar">
+</picture>
+
+## What "untai" means
+
+_Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things strung together: _seuntai manik_ is a string of beads. It's what the logo draws, four beads on a cord, the lit one being the bead you're working on.
+
+## Features
+
+### Board, list and hierarchy
+
+- Drag a card to another column to change its status, or move it with **Shift** and an arrow key.
+- The same beads as a list, with who wrote each one, who has it and when it changed, or as a tree of what is inside what.
+- Filter by priority, type, label, assignee or what is overdue, and sort by priority, date or title.
+- **⌘K** finds any bead, and **C** writes a new one.
+- Every change can be undone, from its notice or with **⌘Z**.
+- A change made in a terminal, or by an AI agent, shows up by itself.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hierarchy-dark.png">
+  <img src="docs/images/hierarchy-light.png" alt="The hierarchy: each epic with the beads inside it, and a bead inside an epic with four of its own">
+</picture>
+
+### A bead beside the board
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bead-dark.png">
+  <img src="docs/images/bead-light.png" alt="An open bead beside the board: its status, priority and assignee, a description with a list, and a comment">
+</picture>
+
+- Read a bead's description and comments next to the board, or expand it to the whole window.
+- Change its status, priority or assignee, and add a comment. One you're still writing is kept if you close the bead.
+
+### Epics
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/epics-dark.png">
+  <img src="docs/images/epics-light.png" alt="All epics in a table sorted by completion, from Product catalogue at 75% down to Customer accounts at 0%">
+</picture>
+
+- **All epics** shows how complete each one is, and sorts by it. The beads with no epic have a row of their own.
+
+### Memories
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/memories-dark.png">
+  <img src="docs/images/memories-light.png" alt="Four of the project's memories, each with its title and its first line">
+</picture>
+
+- Read and search what `bd remember` has saved for the project.
+
+### Sync
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sync-dark.png">
+  <img src="docs/images/sync-light.png" alt="A sync's report: three beads and a memory brought in, two beads sent, and what changed on each">
+</picture>
+
+- **Sync** runs `bd sync`, which pulls the others' changes and sends yours. Nothing is sent until you press it, unless your project pushes by itself.
+- **Unsent changes** lists what hasn't gone out yet.
+- **Sync history** says what each sync brought in and sent, and names a change of yours that a newer one replaced.
 
 ## Requirements
 
 - `bd` 1.4.0 or newer. Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Set `UNTAI_BD` to use another.
 - A project set up with `bd init`. Untai is tested with bd's embedded database, its default; server mode is untested.
 
-Untai runs your own `bd` for everything and never opens the Dolt database itself. It pushes and pulls only when you press **Sync**, which runs `bd sync`; until then, **Unsent changes** lists what hasn't gone out. **Sync history** keeps what each sync brought in and sent.
+Untai runs your own `bd` for everything and never opens the database itself.
 
-## Keys
+## Status
 
-| Key                              | Does                             |
-| -------------------------------- | -------------------------------- |
-| `Cmd/Ctrl+K`                     | Find a bead                      |
-| `C`                              | New bead                         |
-| `Cmd/Ctrl+Z`                     | Undo the last change             |
-| `Shift+←` / `Shift+→`, on a card | Move it a column                 |
-| `Escape`                         | Close the bead, or cancel a drag |
+Untai is new, and installers aren't published yet: for now, build it from source. It's developed on macOS, and untested on Windows and Linux.
 
 ## Development
 
-Needs Node 24 and pnpm.
+You'll need Node 24 and pnpm 12.
 
 ```bash
 pnpm install
-pnpm dev         # the app, with hot reload
+pnpm dev           # the app, with hot reload
 pnpm typecheck
 pnpm lint
-pnpm test        # unit tests
-pnpm test:e2e    # builds, then drives the app against scratch beads projects
-pnpm build:mac   # a .dmg in dist/, not notarized
+pnpm test          # unit tests
+pnpm test:e2e      # builds, then drives the app against scratch beads projects
+pnpm screenshots   # retakes this page's pictures
+pnpm build:mac     # a .dmg in dist/, not notarized
 ```
 
-## Licence
+Untai is built with Electron, React, TypeScript and Vite (electron-vite). [`CLAUDE.md`](CLAUDE.md) describes how it is put together.
 
-MIT. The idea owes a lot to [bd board](https://github.com/jeanpfs/bd-board); none of its code is used.
+The screenshots use _kedai_ (Malay for "shop"), a made-up online shop. Everyone and everything in it is invented.
+
+## License
+
+Untai is licensed under the [MIT License](LICENSE). The idea owes a lot to [bd board](https://github.com/jeanpfs/bd-board); none of its code is used.

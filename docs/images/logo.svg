@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="904" height="244" viewBox="0 0 904 244">
+  <title>Untai</title>
+  <desc>The Untai symbol, four beads on a cord, and wordmark on a white card, readable on light and dark pages.</desc>
+  <rect width="904" height="244" rx="24" fill="#FFFFFF"/>
+  <g transform="translate(64 49) scale(0.37) translate(-210 -332)">
+    <path d="M270 330C300 640 470 760 540 560S690 330 760 690" fill="none" stroke="#8695a0" stroke-width="26" stroke-linecap="round"/>
+    <g fill="#263740">
+      <circle cx="284" cy="410" r="74"/>
+      <circle cx="410" cy="650" r="74"/>
+      <circle cx="590" cy="470" r="74" fill="#c0693f"/>
+      <circle cx="742" cy="610" r="74"/>
+    </g>
+  </g>
+  <g fill="#263740" transform="translate(322 65)">
+    <path transform="translate(-116 0)" d="M121 1H145C148 1 150 3 150 6V68C150 79 156 84 170 84C184 84 190 79 190 68V6C190 3 192 1 195 1H219C222 1 224 3 224 6V68C224 99 205 116 170 116C135 116 116 99 116 68V6C116 3 118 1 121 1Z"/>
+    <path transform="translate(-346 0)" d="M469 114C466 114 464 112 464 109V48C464 17 484 0 521 0C558 0 578 17 578 48V109C578 112 576 114 573 114H549C546 114 544 112 544 109V49C544 37 537 31 521 31C505 31 498 37 498 49V109C498 112 496 114 493 114Z"/>
+    <path transform="translate(241 0)" d="M5 1H103C106 1 108 3 108 6V26C108 29 106 31 103 31H71V109C71 112 69 114 66 114H42C39 114 37 112 37 109V31H5C2 31 0 29 0 26V6C0 3 2 1 5 1Z"/>
+    <g transform="translate(358 0)">
+      <path transform="translate(-464 0)" d="M469 114C466 114 464 112 464 109V48C464 17 484 0 521 0C558 0 578 17 578 48V109C578 112 576 114 573 114H549C546 114 544 112 544 109V49C544 37 537 31 521 31C505 31 498 37 498 49V109C498 112 496 114 493 114Z"/>
+      <path d="M33 62H81V88H33Z"/>
+    </g>
+    <path transform="translate(482 0)" d="M5 1H29C32 1 34 3 34 6V109C34 112 32 114 29 114H5C2 114 0 112 0 109V6C0 3 2 1 5 1Z"/>
+  </g>
+</svg>

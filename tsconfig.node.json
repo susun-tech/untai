@@ -4,7 +4,9 @@
     "electron.vite.config.*",
     "vitest.config.*",
     "playwright.config.*",
+    "playwright.screenshots.config.*",
     "e2e/**/*",
+    "docs/**/*",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*"
