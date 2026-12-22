@@ -64,6 +64,18 @@ export interface NewBead {
   parent: string | null
 }
 
+// A bead changed on both sides since the last sync, where bd kept the newer value of these fields.
+export interface Replaced {
+  id: string
+  fields: string[]
+}
+
+export type SyncResult =
+  | { status: 'synced'; replaced: Replaced[] }
+  // Nothing was sent: beads that share a title are what a bad import leaves.
+  | { status: 'duplicates'; titles: string[] }
+  | { status: 'no-remote' | 'conflict' | 'busy' | 'stuck' }
+
 // An empty assignee is nobody. A reason goes with closing.
 export type BeadChange =
   | { field: 'status'; value: string; reason?: string }

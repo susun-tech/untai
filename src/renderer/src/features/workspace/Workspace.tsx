@@ -1,5 +1,12 @@
 import type { Project } from '@shared/types'
-import { Columns3Icon, InfoIcon, ListIcon, ListTreeIcon, RefreshCwIcon } from 'lucide-react'
+import {
+  CloudSyncIcon,
+  Columns3Icon,
+  InfoIcon,
+  ListIcon,
+  ListTreeIcon,
+  RefreshCwIcon
+} from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, IconButton } from '@renderer/components/ui'
 import { BeadPanel } from '@renderer/features/bead/BeadPanel'
@@ -26,7 +33,9 @@ import { Epics } from '@renderer/features/epics/Epics'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
+import { agoLabel } from '@renderer/lib/labels'
 import { useSorting } from '@renderer/store/sorting'
+import { useSyncing } from '@renderer/store/syncing'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Breadcrumb } from './Breadcrumb'
 
@@ -228,6 +237,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                     className={cn(loading && 'animate-spin motion-reduce:animate-none')}
                   />
                 </IconButton>
+                <SyncButton project={project} />
               </div>
             </header>
           </div>
@@ -288,5 +298,21 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       />
       <Palette open={dialog === 'palette'} onClose={() => setDialog(null)} />
     </div>
+  )
+}
+
+function SyncButton({ project }: { project: Project }): React.JSX.Element {
+  const running = useSyncing((s) => s.running.includes(project.path))
+  const last = useSyncing((s) => s.last[project.path])
+  const sync = useSyncing((s) => s.sync)
+  return (
+    <IconButton
+      label={running ? 'Syncing…' : 'Sync'}
+      hint={running ? undefined : last ? `Last from here ${agoLabel(last)}` : 'Pull, then push'}
+      aria-disabled={running}
+      onClick={() => void sync(project)}
+    >
+      <CloudSyncIcon className={cn(running && 'animate-pulse text-accent')} />
+    </IconButton>
   )
 }

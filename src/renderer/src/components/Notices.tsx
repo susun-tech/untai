@@ -14,7 +14,7 @@ export function Notices(): React.JSX.Element {
       {(item) => (
         <Toast className="relative rounded-[8px] border border-line bg-surface p-3 pr-9 shadow-lg transition-[translate,opacity] duration-250 ease-out data-ending-style:translate-y-full data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:translate-y-full data-starting-style:opacity-0 data-starting-style:transition-none data-[type=error]:border-danger motion-reduce:translate-y-0!">
           <ToastTitle className="font-medium" />
-          <ToastDescription className="mt-0.5 line-clamp-4 text-[12px] text-muted" />
+          <ToastDescription className="mt-0.5 line-clamp-12 text-[12px] wrap-anywhere whitespace-pre-line text-muted" />
           {item.action && (
             <ToastAction className="focus-ring -ml-1.5 mt-1 cursor-pointer rounded-[4px] px-1.5 py-0.5 font-medium text-accent hover:bg-accent/12" />
           )}

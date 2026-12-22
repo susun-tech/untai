@@ -1,4 +1,4 @@
-import type { BeadChange } from '@shared/types'
+import type { BeadChange, Replaced } from '@shared/types'
 
 export const PRIORITIES = [
   { value: '0', label: 'P0 Critical' },
@@ -28,6 +28,16 @@ export function changeLabel({ field, value }: BeadChange): string {
   if (field === 'status') return `Moved to ${statusLabel(value)}`
   if (field === 'assignee') return value ? `Assigned to ${value}` : 'Unassigned'
   return `Priority set to ${PRIORITIES[value]?.label ?? value}`
+}
+
+const FIELDS: Record<string, string> = { issue_type: 'Type', close_reason: 'Reason for closing' }
+
+// Priority and assignee on app-1
+export function replacedLabel({ id, fields }: Replaced): string {
+  const names = fields.map((field) => FIELDS[field] ?? statusLabel(field))
+  const [first, ...rest] = names
+  const all = [first, ...rest.map((name) => name.charAt(0).toLowerCase() + name.slice(1))]
+  return `${all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : first} on ${id}`
 }
 
 const DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })

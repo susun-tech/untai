@@ -4,8 +4,17 @@ import { execFile } from 'child_process'
 import { accessSync, constants, statSync } from 'fs'
 import { homedir } from 'os'
 import { delimiter, join } from 'path'
-import type { BeadChange, BeadDetail, Bead, NewBead, ProjectData } from '@shared/types'
-import { MIN_BD, changeFlag, checkedId, failureMessage, isAtLeast, parseVersion } from './bdOutput'
+import type { BeadChange, BeadDetail, Bead, NewBead, ProjectData, SyncResult } from '@shared/types'
+import {
+  MIN_BD,
+  changeFlag,
+  checkedId,
+  failureMessage,
+  isAtLeast,
+  parseVersion,
+  sharedTitles,
+  syncResult
+} from './bdOutput'
 
 // An app started from the Finder gets a bare PATH, without the places bd is usually installed.
 const PATHS = [
@@ -31,27 +40,45 @@ function findBd(): string {
   throw new Error('Untai needs the bd command, and could not find it. Install beads first.')
 }
 
-function exec(cwd: string, args: string[], timeout: number, input = ''): Promise<string> {
+interface Output {
+  code: number
+  stdout: string
+  stderr: string
+}
+
+function run(cwd: string, args: string[], timeout: number, input = ''): Promise<Output> {
   return new Promise((resolve, reject) => {
     const child = execFile(
       findBd(),
       args,
       {
         cwd,
-        env: { ...process.env, PATH: PATHS.join(delimiter), NO_COLOR: '1' },
+        // Nobody can answer a prompt from git here.
+        env: {
+          ...process.env,
+          PATH: PATHS.join(delimiter),
+          NO_COLOR: '1',
+          GIT_TERMINAL_PROMPT: '0'
+        },
         maxBuffer: 256 * 1024 * 1024,
         timeout
       },
       (error, stdout, stderr) => {
-        if (!error) resolve(stdout)
+        if (!error) resolve({ code: 0, stdout, stderr })
         else if (error.killed) reject(new Error('bd took too long to answer.'))
-        else reject(new Error(failureMessage(stdout, stderr)))
+        else resolve({ code: typeof error.code === 'number' ? error.code : 1, stdout, stderr })
       }
     )
     // bd may exit without reading it, which would otherwise be an uncaught EPIPE.
     child.stdin?.on('error', () => {})
     child.stdin?.end(input)
   })
+}
+
+async function exec(cwd: string, args: string[], timeout: number, input?: string): Promise<string> {
+  const { code, stdout, stderr } = await run(cwd, args, timeout, input)
+  if (code !== 0) throw new Error(failureMessage(stdout, stderr))
+  return stdout
 }
 
 // An embedded database takes one process at a time, so each project's calls wait their turn.
@@ -68,7 +95,7 @@ async function read<T>(project: string, args: string[]): Promise<T> {
   return JSON.parse(out) as T
 }
 
-const writes = new Set<Promise<string>>()
+const writes = new Set<Promise<unknown>>()
 
 export const isSaving = (): boolean => writes.size > 0
 
@@ -80,14 +107,19 @@ export async function saved(): Promise<boolean> {
   return worked
 }
 
+// Quitting waits for these.
+function written<T>(project: string, make: () => Promise<T>): Promise<T> {
+  const made = queued(project, make)
+  const done = (): boolean => writes.delete(made)
+  writes.add(made)
+  made.then(done, done)
+  return made
+}
+
 // No time limit: a write that is slow must not be killed half way. Long text goes in on stdin
 // (`input`), where a leading hyphen can't be read as a flag.
 function write(project: string, args: string[], input?: string): Promise<string> {
-  const run = queued(project, () => exec(project, [...args, '--json'], 0, input))
-  const done = (): boolean => writes.delete(run)
-  writes.add(run)
-  run.then(done, done)
-  return run
+  return written(project, () => exec(project, [...args, '--json'], 0, input))
 }
 
 export async function checkBd(): Promise<void> {
@@ -141,4 +173,28 @@ export async function change(project: string, id: string, to: BeadChange): Promi
 
 export async function comment(project: string, id: string, text: string): Promise<void> {
   await write(project, ['comments', 'add', checkedId(id), '--file=-'], text)
+}
+
+// Never forces, and never sets up a remote: `bd sync` would adopt git's origin by itself. It has a
+// time limit, since a network that hangs would hold up every change waiting behind it.
+export function sync(project: string, anyway: boolean): Promise<SyncResult> {
+  return written(project, async () => {
+    if (!anyway) {
+      const out = await exec(
+        project,
+        ['list', '--all', '--brief', '--limit=0', '--json', '--readonly'],
+        60_000
+      )
+      const titles = sharedTitles((JSON.parse(out) as Bead[] | null) ?? [])
+      if (titles.length > 0) return { status: 'duplicates', titles }
+    }
+    const { code, stdout, stderr } = await run(project, ['sync', '--no-adopt', '--json'], 300_000)
+    const result = syncResult(code, stdout, stderr)
+    if (result) return result
+    const message = failureMessage(stdout, stderr)
+    // The first sync of all: `bd sync` pulls first, and can't from a remote with nothing in it.
+    if (!message.includes('no branches found in remote')) throw new Error(message)
+    await exec(project, ['dolt', 'push', '--no-adopt'], 300_000)
+    return { status: 'synced', replaced: [] }
+  })
 }

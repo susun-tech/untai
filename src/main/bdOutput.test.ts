@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { BeadChange } from '@shared/types'
-import { changeFlag, checkedId, failureMessage, isAtLeast, parseVersion } from './bdOutput'
+import type { Bead, BeadChange } from '@shared/types'
+import {
+  changeFlag,
+  checkedId,
+  failureMessage,
+  isAtLeast,
+  parseVersion,
+  sharedTitles,
+  syncResult
+} from './bdOutput'
 
 describe('bd version', () => {
   it('is read from what bd prints', () => {
@@ -59,5 +67,46 @@ describe('changeFlag', () => {
     { field: 'priority', value: '1' }
   ])('refuses $field $value', (change) => {
     expect(() => changeFlag(change as unknown as BeadChange)).toThrow()
+  })
+})
+
+describe('syncResult', () => {
+  const ok = '{"status":"ok"}'
+
+  it('says which newer changes were kept, leaving out what bd stamps itself', () => {
+    const stderr = [
+      'Notice: auto-merged issue app-1.2; priority, updated_at settled last-write-wins (the older side’s edit was superseded)',
+      'Notice: auto-merged issue app-3; updated_at settled last-write-wins (the older side’s edit was superseded)',
+      'Notice: auto-merged issue app-4; status, updated_at, closed_at, closed_by_session, close_reason settled last-write-wins (x)'
+    ].join('\n')
+    expect(syncResult(0, ok, stderr)).toEqual({
+      status: 'synced',
+      replaced: [
+        { id: 'app-1.2', fields: ['priority'] },
+        { id: 'app-4', fields: ['status', 'close_reason'] }
+      ]
+    })
+  })
+
+  it('goes by the exit code', () => {
+    expect(syncResult(0, ok, '')).toEqual({ status: 'synced', replaced: [] })
+    expect(syncResult(0, '{"status":"no-remote"}', '')).toEqual({ status: 'no-remote' })
+    expect(syncResult(1, '{"error":"x"}', '')).toBeNull()
+    expect(syncResult(2, '{"status":"conflict"}', '')).toEqual({ status: 'conflict' })
+    expect(syncResult(3, '', '')).toEqual({ status: 'busy' })
+    expect(syncResult(4, '', '')).toEqual({ status: 'stuck' })
+  })
+})
+
+describe('sharedTitles', () => {
+  const bead = (title: string, close_reason?: string): Bead =>
+    ({ title, status: close_reason ? 'closed' : 'open', close_reason }) as Bead
+
+  it('ignores case, quotes and spaces, and beads closed as duplicates', () => {
+    expect(sharedTitles([bead('Name it “Chats”'), bead('name it  Chats'), bead('Other')])).toEqual([
+      'Name it “Chats”'
+    ])
+    expect(sharedTitles([bead('A'), bead('A', 'Duplicate of app-1')])).toEqual([])
+    expect(sharedTitles([bead('A'), bead('A', 'Done')])).toEqual(['A'])
   })
 })

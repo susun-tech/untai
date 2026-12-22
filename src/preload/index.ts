@@ -19,7 +19,8 @@ const api: Api = {
     show: (project, id) => invoke('beads:show', project, id),
     create: (project, bead) => invoke('beads:create', project, bead),
     change: (project, id, change) => invoke('beads:change', project, id, change),
-    comment: (project, id, text) => invoke('beads:comment', project, id, text)
+    comment: (project, id, text) => invoke('beads:comment', project, id, text),
+    sync: (project, anyway) => invoke('beads:sync', project, anyway)
   },
   onChanged: (listener) => {
     const handler = (_event: IpcRendererEvent, project: string): void => listener(project)

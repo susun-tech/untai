@@ -1,4 +1,4 @@
-import type { BeadChange } from '@shared/types'
+import type { Bead, BeadChange, Replaced, SyncResult } from '@shared/types'
 
 export const MIN_BD = '1.4.0'
 
@@ -23,6 +23,53 @@ export function failureMessage(stdout: string, stderr: string): string {
     // Not JSON: stderr has it.
   }
   return stderr.trim().replace(/^Error:\s*/, '') || stdout.trim() || 'bd failed without saying why.'
+}
+
+// bd stamps these itself, so they are never what somebody changed.
+const STAMPS = ['updated_at', 'closed_at', 'closed_by_session']
+
+// On a pull, bd prints a line for each bead it merged:
+// Notice: auto-merged issue app-1; priority, updated_at settled last-write-wins (…)
+export function replacedIn(stderr: string): Replaced[] {
+  return [...stderr.matchAll(/auto-merged issue (\S+); (.+?) settled last-write-wins/g)]
+    .map(([, id, fields]) => ({
+      id,
+      fields: fields.split(', ').filter((field) => !STAMPS.includes(field))
+    }))
+    .filter(({ fields }) => fields.length > 0)
+}
+
+// What `bd sync --json` came to, or null when it failed outright.
+export function syncResult(code: number, stdout: string, stderr: string): SyncResult | null {
+  if (code === 2) return { status: 'conflict' }
+  if (code === 3) return { status: 'busy' }
+  if (code === 4) return { status: 'stuck' }
+  if (code !== 0) return null
+  const { status } = JSON.parse(stdout) as { status?: string }
+  if (status === 'no-remote') return { status }
+  return status === 'ok' ? { status: 'synced', replaced: replacedIn(stderr) } : null
+}
+
+const plain = (title: string): string =>
+  title
+    .normalize('NFKC')
+    .replace(/[\p{Pi}\p{Pf}'"`]/gu, '')
+    .replace(/\p{Pd}/gu, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+// Titles more than one bead has, give or take case, quotes and spaces. A bead closed as a
+// duplicate has been dealt with.
+export function sharedTitles(beads: Bead[]): string[] {
+  const settled = /\b(duplicate|supersed(ed|es|ing))\b/i
+  const seen = new Map<string, Bead[]>()
+  for (const bead of beads) {
+    if (bead.status === 'closed' && settled.test(bead.close_reason ?? '')) continue
+    const key = plain(bead.title)
+    seen.set(key, [...(seen.get(key) ?? []), bead])
+  }
+  return [...seen.values()].filter((same) => same.length > 1).map(([first]) => first.title)
 }
 
 const ID = /^[A-Za-z0-9][\w.-]*$/

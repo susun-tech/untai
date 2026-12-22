@@ -1,7 +1,7 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { IpcResult } from '@shared/api'
 import type { BeadChange, NewBead, Project } from '@shared/types'
-import { change, comment, create, load, show } from './bd'
+import { change, comment, create, load, show, sync } from './bd'
 import { forgetProject, knownProject, listProjects, openProject } from './projects'
 import { watchProject } from './watch'
 
@@ -49,5 +49,8 @@ export function registerIpc(): void {
   )
   handle('beads:comment', (_event, project: string, id: string, text: string) =>
     comment(knownProject(project), id, text)
+  )
+  handle('beads:sync', (_event, project: string, anyway: boolean) =>
+    sync(knownProject(project), anyway === true)
   )
 }

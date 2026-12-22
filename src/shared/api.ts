@@ -1,5 +1,5 @@
 // What the page can ask of the main process, as `window.api`.
-import type { BeadChange, BeadDetail, NewBead, Project, ProjectData } from './types'
+import type { BeadChange, BeadDetail, NewBead, Project, ProjectData, SyncResult } from './types'
 
 export interface Api {
   projects: {
@@ -16,6 +16,8 @@ export interface Api {
     create: (project: string, bead: NewBead) => Promise<string>
     change: (project: string, id: string, change: BeadChange) => Promise<void>
     comment: (project: string, id: string, text: string) => Promise<void>
+    // Pulls, then pushes. Beads that share a title stop it, unless told to go on.
+    sync: (project: string, anyway: boolean) => Promise<SyncResult>
   }
   // Calls back when something else, like an agent in a terminal, writes to the open project.
   onChanged: (listener: (project: string) => void) => () => void
