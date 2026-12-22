@@ -5,7 +5,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 ## Rules
 
 - **Only `bd` touches the database.** Everything goes through `src/main/bd.ts`, which runs the user's own `bd`. Never open Dolt directly or use `bd sql`: the schema is bd's and changes between releases.
-- **Reads pass `--readonly`; writes have no time limit**, so a slow one is never killed half way. Each project's calls run one at a time.
+- **Reads pass `--readonly`; writes have no time limit**, so a slow one is never killed half way. Each project's calls run one at a time (`turns.ts`), writes before any read still waiting.
 - **Free text goes to bd on stdin** (`--body-file=-`, `--file=-`), and other values as `--flag=value`, so text that starts with a hyphen isn't read as a flag. Ids go through `checkedId`.
 - **No drag and drop library.** `src/renderer/src/lib/drag.ts` is our own; a drop target is any element with `data-drop`. Anything a drag does also needs a way without one (the card's menu, Shift and an arrow key).
 - **Run `pnpm test:e2e` before pushing a change to the app.** GitHub runs only the formatting, lint, type and unit checks.
@@ -14,7 +14,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 
 ## Layout
 
-- `src/main/`: `bd.ts` (running bd), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `ipc.ts`.
+- `src/main/`: `bd.ts` (running bd), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `ipc.ts`.
 - `src/shared/`: the types and the `window.api` contract that main, preload and renderer share.
 - `src/renderer/src/`: `store/workspace.ts` holds the open project; `features/board/model.ts` is the pure logic for views, columns and epics.
 

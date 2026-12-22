@@ -32,6 +32,7 @@ import {
   syncResult,
   type FullBead
 } from './bdOutput'
+import { inTurn, sharing } from './turns'
 
 // An app started from the Finder gets a bare PATH, without the places bd is usually installed.
 const PATHS = [
@@ -98,22 +99,13 @@ async function exec(cwd: string, args: string[], timeout: number, input?: string
   return stdout
 }
 
-// An embedded database takes one process at a time, so each project's calls wait their turn.
-const queues = new Map<string, Promise<unknown>>()
-
-function queued<T>(project: string, run: () => Promise<T>): Promise<T> {
-  const next = (queues.get(project) ?? Promise.resolve()).then(run, run)
-  queues.set(project, next)
-  return next
-}
-
 // Doesn't wait its turn: for work that already has it.
 async function readNow<T>(project: string, args: string[]): Promise<T> {
   return JSON.parse(await exec(project, [...args, '--json', '--readonly'], 60_000)) as T
 }
 
 const read = <T>(project: string, args: string[]): Promise<T> =>
-  queued(project, () => readNow<T>(project, args))
+  inTurn(project, 'read', () => readNow<T>(project, args))
 
 const writes = new Set<Promise<unknown>>()
 
@@ -129,7 +121,7 @@ export async function saved(): Promise<boolean> {
 
 // Quitting waits for these.
 function written<T>(project: string, make: () => Promise<T>): Promise<T> {
-  const made = queued(project, make)
+  const made = inTurn(project, 'write', make)
   const done = (): boolean => writes.delete(made)
   writes.add(made)
   made.then(done, done)
@@ -153,11 +145,12 @@ export function where(folder: string): Promise<{ path: string; prefix: string }>
   return read(folder, ['where'])
 }
 
-export async function load(project: string): Promise<ProjectData> {
+// Asked for after every write and whenever bd reports one, so a burst of changes would pile up.
+export const load = sharing(async (project): Promise<ProjectData> => {
   const beads = await read<Bead[] | null>(project, ['list', '--all', '--brief', '--limit=0'])
   const ready = await read<Bead[] | null>(project, ['ready', '--brief', '--limit=0'])
   return { beads: beads ?? [], ready: (ready ?? []).map((bead) => bead.id) }
-}
+})
 
 export async function show(project: string, id: string): Promise<BeadDetail> {
   const [bead] = await read<BeadDetail[]>(project, ['show', checkedId(id), '--include-comments'])
@@ -173,7 +166,7 @@ async function memoriesNow(project: string): Promise<Memory[]> {
 }
 
 export const memories = (project: string): Promise<Memory[]> =>
-  queued(project, () => memoriesNow(project))
+  inTurn(project, 'read', () => memoriesNow(project))
 
 export async function create(project: string, bead: NewBead): Promise<string> {
   const out = await write(
@@ -248,7 +241,7 @@ async function unsentNow(project: string): Promise<Unsent> {
 }
 
 export const unsent = (project: string): Promise<Unsent> =>
-  queued(project, () => unsentNow(project))
+  inTurn(project, 'read', () => unsentNow(project))
 
 interface Snapshot {
   beads: FullBead[]
