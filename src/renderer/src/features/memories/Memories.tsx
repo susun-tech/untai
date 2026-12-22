@@ -1,6 +1,8 @@
 import type { Memory } from '@shared/types'
-import { ChevronRightIcon } from 'lucide-react'
+import { toast } from '@ui-sdk/react/toast'
+import { CheckIcon, ChevronRightIcon, CopyIcon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
+import { IconButton } from '@renderer/components/ui'
 import { matchesText } from '@renderer/features/board/model'
 import { useWorkspace } from '@renderer/store/workspace'
 
@@ -66,13 +68,13 @@ function Row({ memory: { key, text } }: { memory: Memory }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
-    <li className="border-t border-line/60">
+    <li className="group/row relative border-t border-line/60">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}
-        className="focus-ring group flex w-full cursor-pointer items-start gap-2 px-2 py-2.5 text-left ring-within hover:bg-ink/5"
+        className="focus-ring group flex w-full cursor-pointer items-start gap-2 py-2.5 pr-11 pl-2 text-left ring-within hover:bg-ink/5"
       >
         <ChevronRightIcon
           aria-hidden
@@ -83,6 +85,7 @@ function Row({ memory: { key, text } }: { memory: Memory }): React.JSX.Element {
           {!open && <span className="block truncate text-[12px] text-muted">{text}</span>}
         </span>
       </button>
+      <CopyTitle title={key} />
       {open && (
         // As it was saved: read as Markdown, a path like app/** would lose its stars.
         <p
@@ -93,5 +96,35 @@ function Row({ memory: { key, text } }: { memory: Memory }): React.JSX.Element {
         </p>
       )}
     </li>
+  )
+}
+
+function CopyTitle({ title }: { title: string }): React.JSX.Element {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(title)
+      setCopied(true)
+    } catch (error) {
+      toast.error('Couldn’t copy the title', {
+        description: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
+  return (
+    <IconButton
+      label={copied ? 'Copied' : 'Copy title'}
+      onClick={() => void copy()}
+      className={`absolute top-3 right-2 focus-visible:opacity-100 group-hover/row:opacity-100 ${copied ? 'text-accent' : 'opacity-0'}`}
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+    </IconButton>
   )
 }
