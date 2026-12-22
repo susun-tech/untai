@@ -3,7 +3,7 @@ import { toast } from '@ui-sdk/react/toast'
 import { create } from 'zustand'
 import type { View } from '@renderer/features/board/model'
 
-export type Layout = 'board' | 'list'
+export type Layout = 'board' | 'list' | 'hierarchy'
 
 interface WorkspaceState {
   project: Project | null
@@ -16,6 +16,8 @@ interface WorkspaceState {
   layout: Layout
   query: string
   selected: string | null
+  // Comments not sent yet, by bead, so closing the panel doesn't lose one.
+  drafts: Record<string, string>
   // Counts what reached the store, so an open bead knows to read itself again.
   revision: number
   open: (project: Project) => void
@@ -26,6 +28,7 @@ interface WorkspaceState {
   comment: (id: string, text: string) => Promise<boolean>
   show: (view: View) => void
   select: (id: string | null) => void
+  setDraft: (id: string, text: string) => void
   setLayout: (layout: Layout) => void
   setQuery: (query: string) => void
 }
@@ -38,7 +41,8 @@ const EMPTY = {
   error: null,
   view: { kind: 'active' } as View,
   query: '',
-  selected: null
+  selected: null,
+  drafts: {}
 }
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -119,6 +123,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       write('Couldn’t add the comment', (path) => window.api.beads.comment(path, id, text)),
     show: (view) => set({ view }),
     select: (selected) => set({ selected }),
+    setDraft: (id, text) => set((s) => ({ drafts: { ...s.drafts, [id]: text } })),
     setLayout: (layout) => set({ layout }),
     setQuery: (query) => set({ query })
   }

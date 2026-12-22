@@ -1,4 +1,3 @@
-import { rmSync } from 'node:fs'
 import { expect, test, type Locator } from '@playwright/test'
 import { Ledger, chooseFolder, launch, type TestApp } from './app'
 
@@ -22,7 +21,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await t?.close()
-  if (ledger) rmSync(ledger.path, { recursive: true, force: true })
+  ledger?.remove()
 })
 
 const column = (name: string): Locator => t.page.getByRole('region', { name, exact: true })
@@ -74,4 +73,39 @@ test('the palette finds a bead and opens it', async () => {
   await t.page.getByRole('combobox', { name: 'Find a bead' }).fill('dewi webhook')
   await t.page.keyboard.press('Enter')
   await expect(t.page.getByRole('complementary', { name: webhook })).toBeVisible()
+})
+
+test('a click on empty space closes the open bead, and keeps a comment being written', async () => {
+  const panel = t.page.getByRole('complementary')
+  await panel.getByLabel('Add a comment').fill('half a thought')
+  const empty = (await column('In progress').boundingBox())!
+  await t.page.mouse.click(empty.x + 60, empty.y + 500)
+  await expect(panel).toHaveCount(0)
+  await card(webhook).click()
+  await expect(panel.getByLabel('Add a comment')).toHaveValue('half a thought')
+  // Another card opens in its place.
+  await card(model).click()
+  await expect(t.page.getByRole('complementary', { name: model })).toBeVisible()
+})
+
+test('the hierarchy nests beads, folds, and opens one by mouse or keyboard', async () => {
+  await t.page.getByRole('button', { name: 'Hierarchy' }).click()
+  const row = (name: string): Locator => t.page.getByRole('treeitem', { name })
+  await expect(row('Recurring invoices').getByRole('treeitem')).toHaveCount(2)
+  await row('Recurring invoices').first().press('ArrowLeft')
+  await expect(row('Schedule picker')).toHaveCount(0)
+  await t.page.keyboard.press('ArrowRight')
+  await expect(row('Schedule picker')).toBeVisible()
+  await expect(t.page.getByRole('complementary', { name: model })).toBeVisible()
+
+  await card(picker).click()
+  await expect(t.page.getByRole('complementary', { name: picker })).toBeVisible()
+  await t.page.keyboard.press('ArrowUp')
+  await t.page.keyboard.press('Enter')
+  await expect(t.page.getByRole('complementary', { name: model })).toBeVisible()
+
+  // A match keeps its parent, to show where it belongs.
+  await t.page.getByLabel('Filter').fill('picker')
+  await expect(t.page.getByRole('treeitem')).toHaveCount(2)
+  await t.page.getByLabel('Filter').fill('')
 })

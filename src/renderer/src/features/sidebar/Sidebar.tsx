@@ -11,6 +11,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { ProgressRing } from '@renderer/components/marks'
 import { IconButton } from '@renderer/components/ui'
 import {
   Menu,
@@ -85,7 +86,7 @@ export function Sidebar({
             current={isShown({ kind: 'epic', id: bead.id })}
             onClick={() => show({ kind: 'epic', id: bead.id })}
           >
-            <Progress done={done} total={total} />
+            <ProgressRing done={done} total={total} />
             <span className="truncate" title={bead.title}>
               {bead.title}
             </span>
@@ -124,31 +125,6 @@ function Row({
     >
       {children}
     </button>
-  )
-}
-
-// A ring that fills as the epic's beads close.
-function Progress({ done, total }: { done: number; total: number }): React.JSX.Element {
-  const around = 2 * Math.PI * 5
-  return (
-    <svg
-      role="img"
-      aria-label={`${done} of ${total} closed`}
-      viewBox="0 0 16 16"
-      className="size-4 shrink-0 -rotate-90"
-    >
-      <title>{`${done} of ${total} closed`}</title>
-      <circle cx="8" cy="8" r="5" fill="none" stroke="var(--line)" strokeWidth="2.5" />
-      <circle
-        cx="8"
-        cy="8"
-        r="5"
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2.5"
-        strokeDasharray={`${total ? (around * done) / total : 0} ${around}`}
-      />
-    </svg>
   )
 }
 

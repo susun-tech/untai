@@ -24,6 +24,11 @@ export class Ledger {
     return (JSON.parse(this.bd('create', `--title=${title}`, '--json', ...args)) as Bead).id
   }
 
+  // A read the app had started can still be finishing in there.
+  remove(): void {
+    rmSync(this.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  }
+
   get(id: string): Bead & { description?: string; comments?: { text: string }[] } {
     return JSON.parse(this.bd('show', id, '--json', '--include-comments', '--readonly'))[0]
   }

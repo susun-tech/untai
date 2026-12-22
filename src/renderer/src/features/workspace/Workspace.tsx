@@ -1,18 +1,29 @@
 import type { Project } from '@shared/types'
-import { Columns3Icon, InfoIcon, ListIcon, RefreshCwIcon } from 'lucide-react'
+import { Columns3Icon, InfoIcon, ListIcon, ListTreeIcon, RefreshCwIcon } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
 import { BeadPanel } from '@renderer/features/bead/BeadPanel'
 import { NewBeadDialog } from '@renderer/features/bead/NewBeadDialog'
 import { Board } from '@renderer/features/board/Board'
+import { Hierarchy } from '@renderer/features/board/Hierarchy'
 import { List } from '@renderer/features/board/List'
-import { CLOSED, beadsIn, columnsOf, indexBeads, matches } from '@renderer/features/board/model'
+import {
+  CLOSED,
+  beadsIn,
+  columnsOf,
+  indexBeads,
+  matches,
+  treeOf
+} from '@renderer/features/board/model'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
 
 const TITLES = { active: 'Active', ready: 'Ready to start', all: 'All beads' }
+
+// A click on one of these does something of its own, so it leaves the open bead alone.
+const CONTROLS = 'button, a, input, [role="treeitem"], aside, [role="alert"]'
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.closest('input, textarea, select') !== null
@@ -57,6 +68,17 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     [view, beads, index, ready, search]
   )
   const columns = useMemo(() => columnsOf(shown), [shown])
+  const viewed = view.kind === 'epic' ? view.id : null
+  const tree = useMemo(() => {
+    if (layout !== 'hierarchy') return []
+    const inView = beadsIn(view, beads, index, ready, true)
+    return treeOf(
+      inView.filter((bead) => matches(bead, search)),
+      index,
+      viewed
+    )
+  }, [layout, view, viewed, beads, index, ready, search])
+  const empty = layout === 'hierarchy' ? tree.length === 0 : shown.length === 0
   const counts = useMemo(
     () => ({
       active: beadsIn({ kind: 'active' }, beads, index, ready).length,
@@ -72,7 +94,15 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const done = shown.filter((bead) => bead.status === CLOSED).length
 
   return (
-    <div className="flex h-full">
+    <div
+      className="flex h-full"
+      onClick={({ target, currentTarget }) => {
+        // Selecting text from the panel outwards ends in a click on this element itself, and a
+        // popup's clicks arrive here from outside it.
+        if (!(target instanceof Element) || target === currentTarget) return
+        if (currentTarget.contains(target) && !target.closest(CONTROLS)) select(null)
+      }}
+    >
       <Sidebar
         project={project}
         epics={index.epics}
@@ -120,6 +150,13 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             >
               <ListIcon />
             </IconButton>
+            <IconButton
+              label="Hierarchy"
+              aria-pressed={layout === 'hierarchy'}
+              onClick={() => setLayout('hierarchy')}
+            >
+              <ListTreeIcon />
+            </IconButton>
             <IconButton label="Refresh" onClick={() => void load()}>
               <RefreshCwIcon className={cn(loading && 'animate-spin motion-reduce:animate-none')} />
             </IconButton>
@@ -134,7 +171,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         )}
         {!loaded ? (
           !error && <p className="m-auto text-muted">Reading beads…</p>
-        ) : shown.length === 0 && layout === 'list' ? (
+        ) : empty && layout !== 'board' ? (
           <p className="m-auto text-muted">
             {search ? 'Nothing here matches the filter.' : 'No beads here.'}
           </p>
@@ -145,6 +182,13 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             index={index}
             epicId={epic?.id ?? null}
             hidesClosed={view.kind === 'active' || view.kind === 'ready'}
+          />
+        ) : layout === 'hierarchy' ? (
+          <Hierarchy
+            key={`${JSON.stringify(view)} ${search !== ''}`}
+            nodes={tree}
+            index={index}
+            searching={search !== ''}
           />
         ) : (
           <List key={JSON.stringify(view)} columns={columns} index={index} />

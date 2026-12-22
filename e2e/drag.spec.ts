@@ -24,7 +24,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await t?.close()
-  if (ledger) rmSync(ledger.path, { recursive: true, force: true })
+  ledger?.remove()
 })
 
 const column = (name: string): Locator => t.page.getByRole('region', { name, exact: true })

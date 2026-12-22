@@ -2,7 +2,7 @@
 
 A desktop board for [beads](https://github.com/gastownhall/beads) (`bd`) issue databases. _Untai_ is Malay for a strand, as of beads.
 
-Open a folder that uses beads and Untai shows its work as a board or a list, with its epics in the sidebar. Drag a card to change its status, open one to read and comment, or press `C` to write a new one.
+Open a folder that uses beads and Untai shows its work as a board, a list or a tree of what is inside what, with its epics in the sidebar. Drag a card to change its status, open one to read and comment, or press `C` to write a new one.
 
 ## Requirements
 

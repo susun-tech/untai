@@ -75,3 +75,28 @@ export function PriorityLevel({ priority }: { priority: number }): React.JSX.Ele
     </span>
   )
 }
+
+// A ring that fills as the beads under one close.
+export function ProgressRing({ done, total }: { done: number; total: number }): React.JSX.Element {
+  const around = 2 * Math.PI * 5
+  return (
+    <svg
+      role="img"
+      aria-label={`${done} of ${total} closed`}
+      viewBox="0 0 16 16"
+      className="size-4 shrink-0 -rotate-90"
+    >
+      <title>{`${done} of ${total} closed`}</title>
+      <circle cx="8" cy="8" r="5" fill="none" stroke="var(--line)" strokeWidth="2.5" />
+      <circle
+        cx="8"
+        cy="8"
+        r="5"
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2.5"
+        strokeDasharray={`${total ? (around * done) / total : 0} ${around}`}
+      />
+    </svg>
+  )
+}

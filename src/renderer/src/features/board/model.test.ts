@@ -1,6 +1,15 @@
 import type { Bead } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { beadsIn, columnsOf, indexBeads, matches, openBlockers } from './model'
+import {
+  beadsIn,
+  branchesOf,
+  columnsOf,
+  indexBeads,
+  matches,
+  openBlockers,
+  treeOf,
+  type TreeNode
+} from './model'
 
 function bead(id: string, rest: Partial<Bead> = {}): Bead {
   return {
@@ -104,4 +113,37 @@ it('matches wants every word, in any field', () => {
   expect(matches(b, 'rate SECURITY dewi')).toBe(true)
   expect(matches(b, 'rate frontend')).toBe(false)
   expect(matches(b, '')).toBe(true)
+})
+
+describe('treeOf', () => {
+  const index = indexBeads(beads)
+  const outline = (nodes: TreeNode[]): unknown[] =>
+    nodes.map((n) => [n.context ? `(${n.bead.id})` : n.bead.id, ...outline(n.children)])
+
+  it('nests at any depth, closed beads last', () => {
+    const tree = treeOf(beads, index, null)
+    expect(outline(tree)).toEqual([['e', ['e.2', ['e.2.1']], ['e.1']], ['loose']])
+    expect(branchesOf(tree)).toEqual(['e', 'e.2'])
+  })
+
+  it('puts back the parents of what a filter left', () => {
+    expect(outline(treeOf([beads[3]], index, null))).toEqual([['(e)', ['(e.2)', ['e.2.1']]]])
+  })
+
+  it('leaves out the epic on show', () => {
+    expect(outline(treeOf([beads[3]], index, 'e'))).toEqual([['(e.2)', ['e.2.1']]])
+  })
+
+  it('still shows beads caught in a parent loop', () => {
+    const loop = [
+      bead('a', { parent: 'b' }),
+      bead('b', { parent: 'a' }),
+      bead('c', { parent: 'a' })
+    ]
+    expect(
+      treeOf(loop, indexBeads(loop), null)
+        .map((n) => n.bead.id)
+        .sort()
+    ).toEqual(['a', 'b', 'c'])
+  })
 })

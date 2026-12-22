@@ -224,7 +224,8 @@ function Text({ title, text }: { title: string; text?: string }): React.JSX.Elem
 
 function Comments({ detail }: { detail: BeadDetail }): React.JSX.Element {
   const comment = useWorkspace((s) => s.comment)
-  const [draft, setDraft] = useState('')
+  const draft = useWorkspace((s) => s.drafts[detail.id] ?? '')
+  const setDraft = (text: string): void => useWorkspace.getState().setDraft(detail.id, text)
   const [sending, setSending] = useState(false)
 
   const send = async (): Promise<void> => {

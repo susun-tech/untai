@@ -8,15 +8,20 @@ export const CLOSED = 'closed'
 // while they hold something.
 const COLUMNS = ['open', 'in_progress', 'blocked', CLOSED]
 
-export interface Epic {
-  bead: Bead
+export interface Progress {
   done: number
   total: number
+}
+
+export interface Epic extends Progress {
+  bead: Bead
 }
 
 export interface Index {
   byId: Map<string, Bead>
   children: Map<string, Bead[]>
+  // For every bead with something under it, counted at any depth.
+  progress: Map<string, Progress>
   // The epics with nothing above them, which the sidebar lists. An epic inside another is a card.
   epics: Epic[]
 }
@@ -46,14 +51,17 @@ export function indexBeads(beads: Bead[]): Index {
     if (siblings) siblings.push(bead)
     else children.set(bead.parent, [bead])
   }
+  const progress = new Map<string, Progress>()
+  for (const id of children.keys()) {
+    const inside = descendants(id, children)
+    const done = inside.filter((bead) => bead.status === CLOSED).length
+    progress.set(id, { done, total: inside.length })
+  }
   const epics = beads
     .filter((bead) => isTopEpic(bead, byId))
-    .map((bead) => {
-      const inside = descendants(bead.id, children)
-      return { bead, total: inside.length, done: inside.filter((b) => b.status === CLOSED).length }
-    })
+    .map((bead) => ({ bead, ...(progress.get(bead.id) ?? { done: 0, total: 0 }) }))
     .sort((a, b) => a.bead.priority - b.bead.priority || a.bead.title.localeCompare(b.bead.title))
-  return { byId, children, epics }
+  return { byId, children, progress, epics }
 }
 
 // The open beads that stop this one from starting.
@@ -79,11 +87,12 @@ export function beadsIn(
   view: View,
   beads: Bead[],
   { byId, children }: Index,
-  ready: ReadonlySet<string>
+  ready: ReadonlySet<string>,
+  withTopEpics = false
 ): Bead[] {
   if (view.kind === 'epic') return descendants(view.id, children)
   return beads.filter((bead) => {
-    if (isTopEpic(bead, byId)) return false
+    if (!withTopEpics && isTopEpic(bead, byId)) return false
     if (view.kind === 'ready') return ready.has(bead.id)
     return view.kind === 'all' || bead.status !== CLOSED
   })
@@ -108,4 +117,55 @@ export function columnsOf(beads: Bead[]): Column[] {
     status,
     beads: (groups.get(status) ?? []).sort(status === CLOSED ? byClosing : byPriority)
   }))
+}
+
+export interface TreeNode {
+  bead: Bead
+  // Not in the view itself, and only here to show where the beads under it belong.
+  context: boolean
+  children: TreeNode[]
+}
+
+const closedLast = (a: TreeNode, b: TreeNode): number =>
+  Number(a.bead.status === CLOSED) - Number(b.bead.status === CLOSED) || byPriority(a.bead, b.bead)
+
+// The beads under their parents, with the parents the view leaves out put back. `top` is the epic
+// on show, which its own tree leaves out.
+export function treeOf(beads: Bead[], { byId }: Index, top: string | null): TreeNode[] {
+  const nodes = new Map<string, TreeNode>()
+  for (const bead of beads) nodes.set(bead.id, { bead, context: false, children: [] })
+  // A Map visits what is added while it is walked, so this climbs to the top.
+  for (const { bead } of nodes.values()) {
+    const parent = bead.parent && bead.parent !== top ? byId.get(bead.parent) : undefined
+    if (parent && !nodes.has(parent.id))
+      nodes.set(parent.id, { bead: parent, context: true, children: [] })
+  }
+
+  const parentOf = ({ bead }: TreeNode): TreeNode | undefined =>
+    bead.parent && bead.parent !== top ? nodes.get(bead.parent) : undefined
+  // Beads that are each other's parents would never be reached from a root.
+  const loops = (node: TreeNode): boolean => {
+    const seen = new Set<TreeNode>([node])
+    for (let up = parentOf(node); up; up = parentOf(up)) {
+      if (seen.has(up)) return true
+      seen.add(up)
+    }
+    return false
+  }
+
+  const roots: TreeNode[] = []
+  for (const node of nodes.values()) {
+    const parent = loops(node) ? undefined : parentOf(node)
+    if (parent) parent.children.push(node)
+    else roots.push(node)
+  }
+  for (const node of nodes.values()) node.children.sort(closedLast)
+  return roots.sort(closedLast)
+}
+
+// Every node with something under it.
+export function branchesOf(nodes: TreeNode[]): string[] {
+  return nodes.flatMap(({ bead, children }) =>
+    children.length ? [bead.id, ...branchesOf(children)] : []
+  )
 }
