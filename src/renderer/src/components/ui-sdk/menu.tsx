@@ -3,7 +3,6 @@
 // table's, a tab's, a cell's). An item runs its `onSelect`, from the pointer or the keyboard.
 import {
   Menu as MenuRoot,
-  MenuCheckboxItem as MenuCheckboxItemPart,
   MenuContent as MenuContentPart,
   MenuContextTrigger as MenuContextTriggerPart,
   MenuGroup,
@@ -145,27 +144,8 @@ function MenuRadioItem({
   )
 }
 
-// One of several that can be on together, so the menu stays open.
-function MenuCheckboxItem({
-  className,
-  children,
-  ...props
-}: Omit<ComponentProps<typeof MenuCheckboxItemPart>, 'children'> & {
-  children?: ReactNode
-}): React.JSX.Element {
-  return (
-    <MenuCheckboxItemPart className={cn(ITEM, 'pl-7', className)} {...props}>
-      <MenuItemIndicator className="pointer-events-none absolute left-2 flex">
-        <CheckIcon />
-      </MenuItemIndicator>
-      {children}
-    </MenuCheckboxItemPart>
-  )
-}
-
 export {
   Menu,
-  MenuCheckboxItem,
   MenuContent,
   MenuContextTrigger,
   MenuGroup,

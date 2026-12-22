@@ -10,19 +10,25 @@ import {
   XIcon,
   type LucideIcon
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, INPUT } from '@renderer/components/ui'
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxGroupLabel,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger
+} from '@renderer/components/ui-sdk/combobox'
+import {
   Menu,
-  MenuCheckboxItem,
   MenuContent,
   MenuGroupLabel,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
-  MenuSub,
-  MenuSubContent,
-  MenuSubTrigger,
   MenuTrigger
 } from '@renderer/components/ui-sdk/menu'
 import { PRIORITIES, TYPES } from '@renderer/lib/labels'
@@ -38,7 +44,8 @@ import {
   isFiltering,
   isOverdue,
   type BeadSort,
-  type FilterField
+  type FilterField,
+  type Filters
 } from './model'
 
 const FIELDS: Record<FilterField, { label: string; icon: LucideIcon }> = {
@@ -72,58 +79,11 @@ export function Toolbar({ beads, shown }: { beads: Bead[]; shown: number }): Rea
   const sort = useSorting((s) => s.beads)
   const setSort = useSorting((s) => s.setBeadSort)
   const filtering = isFiltering(filters)
-  const late = beads.filter((bead) => isOverdue(bead)).length
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-3">
       <TextFilter />
-      <Menu>
-        <MenuTrigger render={<Button />}>
-          <SlidersHorizontalIcon className="size-3.5 text-muted" />
-          Filter
-        </MenuTrigger>
-        <MenuContent align="start">
-          {FILTER_FIELDS.map((field) => {
-            const { label, icon: Icon } = FIELDS[field]
-            const chosen = filters[field]
-            return (
-              <MenuSub key={field}>
-                <MenuSubTrigger>
-                  <Icon />
-                  {label}
-                </MenuSubTrigger>
-                <MenuSubContent className="max-w-80">
-                  {choicesOf(beads, field, chosen).map(({ value, count }) => (
-                    <MenuCheckboxItem
-                      key={value}
-                      value={`${field}:${value}`}
-                      checked={chosen.includes(value)}
-                      onCheckedChange={(on) =>
-                        setFilters({
-                          ...filters,
-                          [field]: on ? [...chosen, value] : chosen.filter((v) => v !== value)
-                        })
-                      }
-                    >
-                      <span className="truncate">{nameOf(field, value)}</span>
-                      <Count>{count}</Count>
-                    </MenuCheckboxItem>
-                  ))}
-                </MenuSubContent>
-              </MenuSub>
-            )
-          })}
-          <MenuSeparator />
-          <MenuCheckboxItem
-            value="overdue"
-            checked={filters.overdue}
-            onCheckedChange={(overdue) => setFilters({ ...filters, overdue })}
-          >
-            Overdue
-            <Count>{late}</Count>
-          </MenuCheckboxItem>
-        </MenuContent>
-      </Menu>
+      <FilterPicker beads={beads} />
       <Menu>
         <MenuTrigger render={<Button />}>
           <ArrowUpDownIcon className="size-3.5 text-muted" />
@@ -186,6 +146,88 @@ export function Toolbar({ beads, shown }: { beads: Bead[]; shown: number }): Rea
         </>
       )}
     </div>
+  )
+}
+
+const OVERDUE = 'overdue'
+const keyOf = (field: FilterField, value: string): string => `${field}:${value}`
+
+const keysOf = (filters: Filters): string[] => [
+  ...(filters.overdue ? [OVERDUE] : []),
+  ...FILTER_FIELDS.flatMap((field) => filters[field].map((value) => keyOf(field, value)))
+]
+
+function filtersOf(keys: string[]): Filters {
+  const valuesOf = (field: FilterField): string[] =>
+    keys.filter((key) => key.startsWith(keyOf(field, ''))).map((key) => key.slice(field.length + 1))
+  return {
+    priority: valuesOf('priority'),
+    type: valuesOf('type'),
+    label: valuesOf('label'),
+    assignee: valuesOf('assignee'),
+    overdue: keys.includes(OVERDUE)
+  }
+}
+
+// Every value of every field in one list, so a search finds a label or a person without first
+// saying which it is.
+function FilterPicker({ beads }: { beads: Bead[] }): React.JSX.Element {
+  const filters = useWorkspace((s) => s.filters)
+  const setFilters = useWorkspace((s) => s.setFilters)
+  const [button, setButton] = useState<HTMLButtonElement | null>(null)
+  const [query, setQuery] = useState('')
+  return (
+    <Combobox<string, true>
+      multiple
+      keepQuery
+      autoHighlight
+      container={document.body}
+      value={keysOf(filters)}
+      onValueChange={(keys, { reason }) => {
+        // Backspace in an empty search, which would drop a filter that may be scrolled out of sight.
+        if (reason !== 'remove-press') setFilters(filtersOf(keys))
+      }}
+      query={query}
+      onQueryChange={setQuery}
+      onOpenChange={(open) => open && setQuery('')}
+      onOpenChangeComplete={(open) => !open && button?.focus()}
+    >
+      <ComboboxTrigger ref={setButton} render={<Button />}>
+        <SlidersHorizontalIcon className="size-3.5 text-muted" />
+        Filter
+      </ComboboxTrigger>
+      <ComboboxContent anchor={button} align="start" aria-label="Filters">
+        <ComboboxInput autoFocus aria-label="Search filters" placeholder="Search filters…" />
+        <ComboboxEmpty>Nothing to filter by.</ComboboxEmpty>
+        <ComboboxList>
+          <ComboboxItem value={OVERDUE} label="Overdue" keywords={['due date']}>
+            Overdue
+            <Count>{beads.filter((bead) => isOverdue(bead)).length}</Count>
+          </ComboboxItem>
+          {FILTER_FIELDS.map((field) => (
+            <ComboboxGroup key={field}>
+              <ComboboxGroupLabel>{FIELDS[field].label}</ComboboxGroupLabel>
+              {choicesOf(beads, field, filters[field]).map(({ value, count }) => {
+                const name = nameOf(field, value)
+                return (
+                  <ComboboxItem
+                    key={value}
+                    value={keyOf(field, value)}
+                    label={name}
+                    keywords={[FIELDS[field].label]}
+                  >
+                    <span className="truncate" title={name}>
+                      {name}
+                    </span>
+                    <Count>{count}</Count>
+                  </ComboboxItem>
+                )
+              })}
+            </ComboboxGroup>
+          ))}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   )
 }
 

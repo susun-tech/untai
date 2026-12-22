@@ -23,20 +23,19 @@ const cards = (): Locator => t.page.getByRole('region', { name: 'Open' }).locato
 
 test('beads filter by several things at once, and sort', async () => {
   const { page } = t
-  const choose = async (field: string, ...names: string[]): Promise<void> => {
+  const choose = async (search: string, ...names: string[]): Promise<void> => {
     await page.getByRole('button', { name: 'Filter', exact: true }).click()
-    await page.getByRole('menuitem', { name: field }).click()
-    for (const name of names) await page.getByRole('menuitemcheckbox', { name }).click()
+    await page.keyboard.type(search)
+    for (const name of names) await page.getByRole('option', { name }).click()
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('listbox')).toHaveCount(0)
   }
 
   await expect(page.getByRole('main').getByText('3 open · 3 ready · 1 overdue')).toBeVisible()
   await expect(cards()).toHaveText([/Zero totals/, /Yearly plan/, /Add a logo/])
-  await choose('Label', 'web')
+  await choose('label', 'web')
   await expect(cards()).toHaveText([/Yearly plan/, /Add a logo/])
-  await choose('Priority', 'P0 Critical', 'P1 High')
+  await choose('priority', 'P0 Critical', 'P1 High')
   await expect(cards()).toHaveText([/Yearly plan/])
   await expect(page.getByText('1 of 3 shown')).toBeVisible()
   await page.getByRole('button', { name: 'Remove the label filter' }).click()
@@ -44,9 +43,22 @@ test('beads filter by several things at once, and sort', async () => {
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(cards()).toHaveCount(3)
 
-  await page.getByRole('button', { name: 'Filter', exact: true }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Overdue' }).click()
+  // By keyboard alone, with a bead open, which Escape and Backspace here leave as they are.
+  await cards().first().click()
+  await page.getByRole('button', { name: 'Filter', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('overd')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('option')).toHaveAttribute('aria-selected', 'true')
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace')
+  await page.keyboard.type('nothing like it')
+  await expect(page.getByText('Nothing to filter by.')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeFocused()
+  await expect(page.getByRole('complementary')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('complementary')).toHaveCount(0)
   await expect(cards()).toHaveText([/Zero totals/])
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
 

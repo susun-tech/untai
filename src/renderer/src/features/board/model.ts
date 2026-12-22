@@ -123,7 +123,7 @@ export function isOverdue({ due_at, status }: Bead, now = new Date()): boolean {
   return new Date(due_at).setHours(0, 0, 0, 0) < new Date(now).setHours(0, 0, 0, 0)
 }
 
-export const FILTER_FIELDS = ['priority', 'type', 'label', 'assignee'] as const
+export const FILTER_FIELDS = ['priority', 'type', 'assignee', 'label'] as const
 export type FilterField = (typeof FILTER_FIELDS)[number]
 export type Filters = Record<FilterField, string[]> & { overdue: boolean }
 
