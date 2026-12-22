@@ -40,6 +40,44 @@ async function dragTo(id: string, target: Locator): Promise<void> {
   await mouse.move(to.x + to.width / 2, to.y + 200, { steps: 8 })
 }
 
+interface Frame {
+  x: number
+  y: number
+  hidden: boolean
+}
+
+// Where the lifted copy is in each frame from now until it goes, against the card it stands for.
+async function watchLanding(id: string): Promise<() => Promise<Frame[]>> {
+  await t.page.evaluate((bead) => {
+    const frames: Frame[] = []
+    Object.assign(window, { frames })
+    const look = (): void => {
+      const lifted = document.querySelector('[data-lifted]')?.getBoundingClientRect()
+      const real = document.querySelector<HTMLElement>(`[data-bead="${bead}"]:not([data-lifted])`)
+      if (!lifted || !real) return
+      const { left, top } = real.getBoundingClientRect()
+      frames.push({
+        x: lifted.left - left,
+        y: lifted.top - top,
+        hidden: real.style.opacity === '0'
+      })
+      requestAnimationFrame(look)
+    }
+    look()
+  }, id)
+  return async () => {
+    await expect(t.page.locator('[data-lifted]')).toHaveCount(0)
+    return t.page.evaluate(() => (window as unknown as { frames: Frame[] }).frames)
+  }
+}
+
+function expectGlide(frames: Frame[]): void {
+  const glide = frames.filter((frame) => frame.hidden).map(({ x, y }) => Math.hypot(x, y))
+  expect(glide.length).toBeGreaterThan(4)
+  expect(glide[0]).toBeGreaterThan(40)
+  expect(glide.at(-1)).toBeLessThan(4)
+}
+
 test('a folder without beads is refused, and one with them opens', async () => {
   const empty = mkdtempSync(join(tmpdir(), 'untai-empty-'))
   await chooseFolder(t, empty)
@@ -57,8 +95,10 @@ test('a folder without beads is refused, and one with them opens', async () => {
 test('dragging a card to a column changes its status', async () => {
   await dragTo(webhook, column('In progress'))
   await expect(t.page.locator('[data-lifted]')).toBeVisible()
+  const landed = await watchLanding(webhook)
   await t.page.mouse.up()
-  await expect(t.page.locator('[data-lifted]')).toHaveCount(0)
+  expectGlide(await landed())
+  await expect(card(webhook)).toHaveCSS('opacity', '1')
   await expect(column('In progress').locator(`[data-bead="${webhook}"]`)).toBeVisible()
   await expect.poll(() => ledger.get(webhook).status).toBe('in_progress')
   // Letting go must not also count as a click, which opens the bead.
@@ -67,9 +107,11 @@ test('dragging a card to a column changes its status', async () => {
 
 test('Escape puts a dragged card back', async () => {
   await dragTo(webhook, column('Blocked'))
+  const landed = await watchLanding(webhook)
   await t.page.keyboard.press('Escape')
   await t.page.mouse.up()
-  await expect(t.page.locator('[data-lifted]')).toHaveCount(0)
+  expectGlide(await landed())
+  await expect(card(webhook)).toHaveCSS('opacity', '1')
   await expect(column('In progress').locator(`[data-bead="${webhook}"]`)).toBeVisible()
   expect(ledger.get(webhook).status).toBe('in_progress')
 })
@@ -87,4 +129,14 @@ test('a move bd refuses goes back, and says why', async () => {
   await expect(t.page.getByText(`Couldn’t change ${picker}`).first()).toBeVisible()
   await expect(column('Open').locator(`[data-bead="${picker}"]`)).toBeVisible()
   expect(ledger.get(picker).status).toBe('open')
+})
+
+test('with reduced motion a dropped card fades instead of gliding', async () => {
+  await t.page.emulateMedia({ reducedMotion: 'reduce' })
+  await dragTo(webhook, column('Blocked'))
+  const landed = await watchLanding(webhook)
+  await t.page.mouse.up()
+  expect((await landed()).some((frame) => frame.hidden)).toBe(false)
+  await expect(column('Blocked').locator(`[data-bead="${webhook}"]`)).toBeVisible()
+  await t.page.emulateMedia({ reducedMotion: null })
 })

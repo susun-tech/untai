@@ -11,6 +11,9 @@ import { CLOSED, openBlockers, type Column, type Index } from './model'
 // A backlog can hold thousands of closed beads, so a column draws this many at a time.
 const PAGE = 50
 
+const cardOf = (id: string): HTMLElement | null =>
+  document.querySelector(`[data-bead="${CSS.escape(id)}"]:not([data-lifted])`)
+
 export function Board({
   columns,
   index,
@@ -44,7 +47,8 @@ export function Board({
       onEnd: (target) => {
         setDrag(null)
         if (target) move(bead, target)
-      }
+      },
+      landing: () => cardOf(bead.id)
     })
 
   const step = (bead: Bead, by: -1 | 1): void => {
@@ -53,9 +57,7 @@ export function Board({
     if (!next) return
     move(bead, next.status)
     // Its card is drawn again in the other column, so the focus has to follow it there.
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLElement>(`[data-bead="${CSS.escape(bead.id)}"]`)?.focus()
-    )
+    requestAnimationFrame(() => cardOf(bead.id)?.focus())
   }
 
   return (

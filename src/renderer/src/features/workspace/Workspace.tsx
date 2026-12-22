@@ -185,27 +185,32 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           )}
           {!loaded ? (
             !error && <p className="m-auto text-muted">Reading beads…</p>
-          ) : empty && layout !== 'board' ? (
-            <p className="m-auto text-muted">
-              {search ? 'Nothing here matches the filter.' : 'No beads here.'}
-            </p>
-          ) : layout === 'board' ? (
-            <Board
-              key={JSON.stringify(view)}
-              columns={columns}
-              index={index}
-              epicId={epic?.id ?? null}
-              hidesClosed={view.kind === 'active' || view.kind === 'ready'}
-            />
-          ) : layout === 'hierarchy' ? (
-            <Hierarchy
-              key={`${JSON.stringify(view)} ${search !== ''}`}
-              nodes={tree}
-              index={index}
-              searching={search !== ''}
-            />
           ) : (
-            <List key={JSON.stringify(view)} columns={columns} index={index} />
+            // Mounts once for each project, so changing the view doesn't fade.
+            <div className="flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out starting:opacity-0">
+              {empty && layout !== 'board' ? (
+                <p className="m-auto text-muted">
+                  {search ? 'Nothing here matches the filter.' : 'No beads here.'}
+                </p>
+              ) : layout === 'board' ? (
+                <Board
+                  key={JSON.stringify(view)}
+                  columns={columns}
+                  index={index}
+                  epicId={epic?.id ?? null}
+                  hidesClosed={view.kind === 'active' || view.kind === 'ready'}
+                />
+              ) : layout === 'hierarchy' ? (
+                <Hierarchy
+                  key={`${JSON.stringify(view)} ${search !== ''}`}
+                  nodes={tree}
+                  index={index}
+                  searching={search !== ''}
+                />
+              ) : (
+                <List key={JSON.stringify(view)} columns={columns} index={index} />
+              )}
+            </div>
           )}
         </main>
         {open && <BeadPanel key={open.id} bead={open} index={index} project={project.path} />}
