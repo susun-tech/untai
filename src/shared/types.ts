@@ -56,6 +56,12 @@ export interface ProjectData {
   ready: string[]
 }
 
+// What `bd remember` keeps for a project, by its key.
+export interface Memory {
+  key: string
+  text: string
+}
+
 export interface NewBead {
   title: string
   description: string

@@ -38,6 +38,8 @@ export function UnsentChanges({ project }: { project: Project }): React.JSX.Elem
       <PopoverContent
         align="end"
         sideOffset={4}
+        // Not on Sync now, which a stray Enter would press.
+        initialFocus="[data-autofocus]"
         className="w-96 rounded-[8px] border-0 bg-surface text-ink shadow-md ring-1 ring-line outline-none app-no-drag"
       >
         <Changes project={project} onClose={() => setOpen(false)} />
@@ -80,7 +82,9 @@ function Changes({
   return (
     <div className="flex max-h-[min(28rem,var(--available-height))] flex-col">
       <div className="flex items-center gap-2 px-3 pt-3 pb-2">
-        <PopoverTitle className="font-medium">Unsent changes</PopoverTitle>
+        <PopoverTitle data-autofocus tabIndex={-1} className="font-medium outline-none">
+          Unsent changes
+        </PopoverTitle>
         {beads.length > 0 && <span className="text-muted tabular-nums">{beads.length}</span>}
       </div>
       {error ? (

@@ -23,6 +23,7 @@ import {
   treeOf
 } from '@renderer/features/board/model'
 import { Epics } from '@renderer/features/epics/Epics'
+import { Memories } from '@renderer/features/memories/Memories'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
@@ -36,7 +37,8 @@ const TITLES = {
   ready: 'Ready to start',
   all: 'All beads',
   epics: 'All epics',
-  loose: NO_EPIC
+  loose: NO_EPIC,
+  memories: 'Memories'
 }
 
 // A click on one of these does something of its own, so it leaves the open bead alone.
@@ -136,6 +138,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   )
 
   const epic = view.kind === 'epic' ? index.byId.get(view.id) : undefined
+  const ofBeads = view.kind !== 'epics' && view.kind !== 'memories'
   const inEpics = view.kind === 'epic' || view.kind === 'loose'
   const loose = useMemo(() => progressOf(index.loose), [index])
   const title = view.kind === 'epic' ? (epic?.title ?? view.id) : TITLES[view.kind]
@@ -143,6 +146,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const summary = useMemo(() => {
     const done = inView.filter((bead) => bead.status === CLOSED).length
     const startable = inView.filter((bead) => ready.has(bead.id)).length
+    if (view.kind === 'memories') return ''
     if (view.kind === 'epics') return `${counts.epics} open`
     if (view.kind === 'ready') return `${startable} ready`
     const progress = inEpics ? `${done} of ${inView.length} closed` : `${inView.length - done} open`
@@ -198,8 +202,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                 </span>
               )}
               <div className="ml-auto flex shrink-0 items-center gap-1 app-no-drag">
-                {view.kind === 'epics' && <TextFilter />}
-                {view.kind !== 'epics' && (
+                {!ofBeads && <TextFilter />}
+                {ofBeads && (
                   <>
                     <IconButton
                       label="Board"
@@ -235,7 +239,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             </header>
           </div>
 
-          {loaded && view.kind !== 'epics' && (
+          {loaded && ofBeads && (
             <Toolbar beads={listed} withEpics={withEpics} shown={shown.length} />
           )}
 
@@ -250,7 +254,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           ) : (
             // Mounts once for each project, so changing the view doesn't fade.
             <div className="flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out starting:opacity-0">
-              {view.kind === 'epics' ? (
+              {view.kind === 'memories' ? (
+                <Memories project={project.path} search={search} />
+              ) : view.kind === 'epics' ? (
                 <Epics
                   epics={index.epics.filter(({ bead }) => matches(bead, search))}
                   loose={index.epics.length > 0 && matchesText(NO_EPIC, search) ? loose : null}

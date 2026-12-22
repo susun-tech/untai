@@ -7,6 +7,7 @@ import { delimiter, join } from 'path'
 import type {
   BeadChange,
   BeadDetail,
+  Memory,
   Bead,
   NewBead,
   ProjectData,
@@ -152,6 +153,14 @@ export async function load(project: string): Promise<ProjectData> {
 export async function show(project: string, id: string): Promise<BeadDetail> {
   const [bead] = await read<BeadDetail[]>(project, ['show', checkedId(id), '--include-comments'])
   return bead
+}
+
+// Keys to texts, beside a schema_version number of bd's own.
+export async function memories(project: string): Promise<Memory[]> {
+  const all = await read<Record<string, unknown>>(project, ['memories'])
+  return Object.entries(all)
+    .flatMap(([key, text]) => (typeof text === 'string' ? [{ key, text }] : []))
+    .sort((a, b) => a.key.localeCompare(b.key))
 }
 
 export async function create(project: string, bead: NewBead): Promise<string> {

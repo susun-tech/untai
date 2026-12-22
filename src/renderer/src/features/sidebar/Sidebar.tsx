@@ -1,6 +1,7 @@
 import type { Project } from '@shared/types'
 import {
   ArrowUpDownIcon,
+  BrainIcon,
   ChartNoAxesColumnIcon,
   ChevronsUpDownIcon,
   CircleDotIcon,
@@ -110,6 +111,11 @@ export function Sidebar({
             <span className="ml-auto text-[12px] text-muted tabular-nums">{counts[kind]}</span>
           </Row>
         ))}
+
+        <Row current={isShown({ kind: 'memories' })} onClick={() => show({ kind: 'memories' })}>
+          <BrainIcon className="size-4 shrink-0 text-muted" />
+          <span className="truncate">Memories</span>
+        </Row>
 
         <div className="mt-4 mb-1 flex items-center pl-2">
           <h2 className="text-[12px] text-muted">Epics</h2>

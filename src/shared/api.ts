@@ -2,6 +2,7 @@
 import type {
   BeadChange,
   BeadDetail,
+  Memory,
   NewBead,
   Project,
   ProjectData,
@@ -24,6 +25,7 @@ export interface Api {
     create: (project: string, bead: NewBead) => Promise<string>
     change: (project: string, id: string, change: BeadChange) => Promise<void>
     comment: (project: string, id: string, text: string) => Promise<void>
+    memories: (project: string) => Promise<Memory[]>
     unsent: (project: string) => Promise<Unsent>
     // Pulls, then pushes. Beads that share a title stop it, unless told to go on.
     sync: (project: string, anyway: boolean) => Promise<SyncResult>

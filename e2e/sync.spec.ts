@@ -120,6 +120,7 @@ test('lists what has not been sent, and how it changed', async () => {
   const extra = here.add('Export to CSV')
   here.bd('update', model, '--priority=1', '--assignee=Ana', '--description=More')
   const list = await unsent()
+  await expect(list.getByRole('heading', { name: 'Unsent changes' })).toBeFocused()
   await expect(list.getByRole('listitem').filter({ hasText: extra })).toContainText('New')
   const row = list.getByRole('listitem').filter({ hasText: model })
   await expect(row).toContainText('Priority: P4 → P1')
