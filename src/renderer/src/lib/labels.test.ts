@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest'
-import { agoLabel, dateLabel } from './labels'
+import { TYPES, agoLabel, dateLabel, statusLabel } from './labels'
+
+it('names a status or a type bd has and Untai does not list', () => {
+  expect(statusLabel('in_progress')).toBe('In progress')
+  expect(statusLabel('decision')).toBe('Decision')
+  for (const { value, label } of TYPES) expect(statusLabel(value)).toBe(label)
+})
 
 it('says how long ago something was, then its date after a month', () => {
   const now = Date.parse('2026-06-30T12:00:00Z')

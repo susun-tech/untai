@@ -31,7 +31,7 @@ import {
   MenuRadioItem,
   MenuTrigger
 } from '@renderer/components/ui-sdk/menu'
-import { PRIORITIES, TYPES } from '@renderer/lib/labels'
+import { PRIORITIES, statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
 import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
@@ -66,7 +66,7 @@ const SORTS: Record<BeadSort, string> = {
 
 function nameOf(field: FilterField, value: string): string {
   if (field === 'priority') return PRIORITIES[Number(value)]?.label ?? `P${value}`
-  if (field === 'type') return TYPES.find((type) => type.value === value)?.label ?? value
+  if (field === 'type') return statusLabel(value)
   if (value === NONE) return field === 'label' ? 'No label' : 'Unassigned'
   return value
 }
