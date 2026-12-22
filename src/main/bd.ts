@@ -3,7 +3,7 @@
 import { execFile } from 'child_process'
 import { accessSync, constants, statSync } from 'fs'
 import { homedir } from 'os'
-import { delimiter, join } from 'path'
+import { delimiter, isAbsolute, join } from 'path'
 import type {
   BeadChange,
   BeadDetail,
@@ -38,8 +38,9 @@ import {
 import { inTurn, sharing } from './turns'
 
 // An app started from the Finder gets a bare PATH, without the places bd is usually installed.
+// Only full paths: a relative one would look inside the project, whose files aren't to be run.
 const PATHS = [
-  ...(process.env.PATH ?? '').split(delimiter).filter(Boolean),
+  ...(process.env.PATH ?? '').split(delimiter).filter(isAbsolute),
   join(homedir(), '.local/bin'),
   join(homedir(), 'go/bin'),
   '/opt/homebrew/bin',
@@ -47,8 +48,14 @@ const PATHS = [
 ]
 
 function findBd(): string {
-  if (process.env.UNTAI_BD) return process.env.UNTAI_BD
-  const name = process.platform === 'win32' ? 'bd.exe' : 'bd'
+  const file = process.env.UNTAI_BD || find('bd')
+  if (!file)
+    throw new Error('Untai needs the bd command, and could not find it. Install beads first.')
+  return file
+}
+
+function find(command: string): string | undefined {
+  const name = process.platform === 'win32' ? `${command}.exe` : command
   for (const dir of PATHS) {
     const file = join(dir, name)
     try {
@@ -58,7 +65,7 @@ function findBd(): string {
       // Not in this folder.
     }
   }
-  throw new Error('Untai needs the bd command, and could not find it. Install beads first.')
+  return undefined
 }
 
 interface Output {
@@ -156,10 +163,11 @@ export async function me(project: string): Promise<string> {
   return BEADS_ACTOR || BD_ACTOR || (await set()) || (await gitName(project)) || USER
 }
 
-function gitName(cwd: string): Promise<string> {
-  const env = { ...process.env, PATH: PATHS.join(delimiter) }
+async function gitName(cwd: string): Promise<string> {
+  const git = find('git')
+  if (!git) return ''
   return new Promise((resolve) => {
-    execFile('git', ['config', 'user.name'], { cwd, env, timeout: 10_000 }, (error, stdout) =>
+    execFile(git, ['config', 'user.name'], { cwd, timeout: 10_000 }, (error, stdout) =>
       resolve(error ? '' : stdout.trim())
     )
   })

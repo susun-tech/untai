@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { Ledger, chooseFolder, launch, type TestApp } from './app'
 
@@ -12,12 +14,18 @@ let far: string
 test.beforeAll(async () => {
   ledger = new Ledger()
   execFileSync('git', ['config', 'user.name', 'Dewi'], { cwd: ledger.path })
+  // A project's own files are never run, even with its folder in the PATH.
+  writeFileSync(join(ledger.path, 'git'), '#!/bin/sh\necho Decoy\n', { mode: 0o755 })
   own = ledger.add('Schedule model', '--assignee=Dewi', '--due=+3d')
   other = ledger.add('Duplicate webhook', '--assignee=dewi-dev')
   late = ledger.add('Totals are wrong', '--due=2020-01-02')
   far = ledger.add('Yearly report', '--due=+30d')
   // The names a shell could have set, which come before git's.
-  t = await launch({ BEADS_ACTOR: '', BD_ACTOR: '' })
+  t = await launch({
+    BEADS_ACTOR: '',
+    BD_ACTOR: '',
+    PATH: ['.', process.env.PATH].join(delimiter)
+  })
   await chooseFolder(t, ledger.path)
 })
 
