@@ -107,23 +107,22 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const search = useDeferredValue(query.trim())
   const narrowed = search !== '' || isFiltering(filters)
   const inView = useMemo(() => beadsIn(view, beads, index, ready), [view, beads, index, ready])
+  // The hierarchy lists the top-level epics too, so the filters have to count them there.
+  const listed = useMemo(
+    () => (layout === 'hierarchy' ? beadsIn(view, beads, index, ready, true) : inView),
+    [layout, view, beads, index, ready, inView]
+  )
   const shown = useMemo(
-    () => inView.filter((bead) => matches(bead, search) && passes(bead, filters)),
-    [inView, search, filters]
+    () => listed.filter((bead) => matches(bead, search) && passes(bead, filters)),
+    [listed, search, filters]
   )
   const columns = useMemo(() => columnsOf(shown, sort), [shown, sort])
   const viewed = view.kind === 'epic' ? view.id : null
-  const tree = useMemo(() => {
-    if (layout !== 'hierarchy') return []
-    const withEpics = beadsIn(view, beads, index, ready, true)
-    return treeOf(
-      withEpics.filter((bead) => matches(bead, search) && passes(bead, filters)),
-      index,
-      viewed,
-      sort
-    )
-  }, [layout, view, viewed, beads, index, ready, search, filters, sort])
-  const empty = layout === 'hierarchy' ? tree.length === 0 : shown.length === 0
+  const tree = useMemo(
+    () => (layout === 'hierarchy' ? treeOf(shown, index, viewed, sort) : []),
+    [layout, shown, index, viewed, sort]
+  )
+  const empty = shown.length === 0
   const counts = useMemo(
     () => ({
       active: beadsIn({ kind: 'active' }, beads, index, ready).length,
@@ -232,7 +231,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             </header>
           </div>
 
-          {loaded && view.kind !== 'epics' && <Toolbar beads={inView} shown={shown.length} />}
+          {loaded && view.kind !== 'epics' && <Toolbar beads={listed} shown={shown.length} />}
 
           {error && (
             <div role="alert" className="mx-4 mb-3 flex items-center gap-3 text-danger">

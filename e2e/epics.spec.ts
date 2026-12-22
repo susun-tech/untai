@@ -88,3 +88,28 @@ test('beads with no epic have a row of their own, always last', async () => {
   await expect(main.locator('[data-bead]')).toHaveCount(2)
   await expect(nav.getByRole('button', { name: /No epic/ })).toHaveAttribute('aria-current', 'page')
 })
+
+test('the Epic filter counts the epics each layout lists', async () => {
+  const { page } = t
+  const main = page.getByRole('main')
+  const filter = main.getByRole('button', { name: 'Filter', exact: true })
+  const epic = page.getByRole('option', { name: /^Epic/ })
+  await page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('button', { name: /^All beads/ })
+    .click()
+
+  // Top-level epics are in the sidebar, so the board has none to offer.
+  await filter.click()
+  await expect(page.getByRole('option', { name: /^Task/ })).toBeVisible()
+  await expect(epic).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await main.getByRole('button', { name: 'Hierarchy' }).click()
+  await filter.click()
+  await expect(epic).toHaveText(/4$/)
+  await epic.click()
+  await page.keyboard.press('Escape')
+  await expect(main.getByRole('treeitem')).toHaveCount(4)
+  await expect(main.getByText(/^4 of \d+ shown$/)).toBeVisible()
+})
