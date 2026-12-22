@@ -89,27 +89,33 @@ test('beads with no epic have a row of their own, always last', async () => {
   await expect(nav.getByRole('button', { name: /No epic/ })).toHaveAttribute('aria-current', 'page')
 })
 
-test('the Epic filter counts the epics each layout lists', async () => {
+test('the Epic filter finds every epic, in each layout', async () => {
   const { page } = t
   const main = page.getByRole('main')
-  const filter = main.getByRole('button', { name: 'Filter', exact: true })
   const epic = page.getByRole('option', { name: /^Epic/ })
+  const cards = main.locator('[data-bead]')
   await page
     .getByRole('navigation', { name: 'Project' })
     .getByRole('button', { name: /^All beads/ })
     .click()
+  await main.getByRole('button', { name: 'Board', exact: true }).click()
 
-  // Top-level epics are in the sidebar, so the board has none to offer.
-  await filter.click()
-  await expect(page.getByRole('option', { name: /^Task/ })).toBeVisible()
-  await expect(epic).toHaveCount(0)
-  await page.keyboard.press('Escape')
-
-  await main.getByRole('button', { name: 'Hierarchy' }).click()
-  await filter.click()
+  // Until they are asked for, the top-level epics are only in the sidebar.
+  await expect(cards.filter({ hasText: 'Half one' })).toBeVisible()
+  await expect(cards.filter({ hasText: 'Empty' })).toHaveCount(0)
+  await main.getByRole('button', { name: 'Filter', exact: true }).click()
   await expect(epic).toHaveText(/4$/)
   await epic.click()
+  await expect(epic).toHaveText(/4$/)
   await page.keyboard.press('Escape')
-  await expect(main.getByRole('treeitem')).toHaveCount(4)
-  await expect(main.getByText(/^4 of \d+ shown$/)).toBeVisible()
+
+  for (const layout of ['Board', 'List', 'Hierarchy']) {
+    await main.getByRole('button', { name: layout, exact: true }).click()
+    await expect(cards).toHaveCount(4)
+    await expect(main.getByText(/^4 of \d+ shown$/)).toBeVisible()
+  }
+  await main.getByRole('button', { name: 'Board', exact: true }).click()
+  await main.getByRole('button', { name: 'Clear' }).click()
+  await expect(cards.filter({ hasText: 'Half one' })).toBeVisible()
+  await expect(cards.filter({ hasText: 'Empty' })).toHaveCount(0)
 })

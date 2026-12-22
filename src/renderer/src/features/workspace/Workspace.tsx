@@ -107,11 +107,12 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const search = useDeferredValue(query.trim())
   const narrowed = search !== '' || isFiltering(filters)
   const inView = useMemo(() => beadsIn(view, beads, index, ready), [view, beads, index, ready])
-  // The hierarchy lists the top-level epics too, so the filters have to count them there.
-  const listed = useMemo(
-    () => (layout === 'hierarchy' ? beadsIn(view, beads, index, ready, true) : inView),
-    [layout, view, beads, index, ready, inView]
+  const withEpics = useMemo(
+    () => beadsIn(view, beads, index, ready, true),
+    [view, beads, index, ready]
   )
+  // The board and the list leave the top-level epics to the sidebar, unless they are asked for.
+  const listed = layout === 'hierarchy' || filters.type.includes('epic') ? withEpics : inView
   const shown = useMemo(
     () => listed.filter((bead) => matches(bead, search) && passes(bead, filters)),
     [listed, search, filters]
@@ -231,7 +232,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             </header>
           </div>
 
-          {loaded && view.kind !== 'epics' && <Toolbar beads={listed} shown={shown.length} />}
+          {loaded && view.kind !== 'epics' && (
+            <Toolbar beads={listed} withEpics={withEpics} shown={shown.length} />
+          )}
 
           {error && (
             <div role="alert" className="mx-4 mb-3 flex items-center gap-3 text-danger">

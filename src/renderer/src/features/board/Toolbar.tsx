@@ -71,8 +71,17 @@ function nameOf(field: FilterField, value: string): string {
   return value
 }
 
-// `beads` is the whole view, before any filter, and `shown` how many of them are left.
-export function Toolbar({ beads, shown }: { beads: Bead[]; shown: number }): React.JSX.Element {
+// `beads` is what the layout lists before any filter, and `shown` how many of them are left.
+// `withEpics` has the top-level epics as well, which filtering by type can bring in.
+export function Toolbar({
+  beads,
+  withEpics,
+  shown
+}: {
+  beads: Bead[]
+  withEpics: Bead[]
+  shown: number
+}): React.JSX.Element {
   const query = useWorkspace((s) => s.query)
   const filters = useWorkspace((s) => s.filters)
   const { setQuery, setFilters } = useWorkspace.getState()
@@ -83,7 +92,7 @@ export function Toolbar({ beads, shown }: { beads: Bead[]; shown: number }): Rea
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-3">
       <TextFilter />
-      <FilterPicker beads={beads} />
+      <FilterPicker beads={beads} withEpics={withEpics} />
       <Menu>
         <MenuTrigger render={<Button />}>
           <ArrowUpDownIcon className="size-3.5 text-muted" />
@@ -171,7 +180,13 @@ function filtersOf(keys: string[]): Filters {
 
 // Every value of every field in one list, so a search finds a label or a person without first
 // saying which it is.
-function FilterPicker({ beads }: { beads: Bead[] }): React.JSX.Element {
+function FilterPicker({
+  beads,
+  withEpics
+}: {
+  beads: Bead[]
+  withEpics: Bead[]
+}): React.JSX.Element {
   const filters = useWorkspace((s) => s.filters)
   const setFilters = useWorkspace((s) => s.setFilters)
   const [button, setButton] = useState<HTMLButtonElement | null>(null)
@@ -207,22 +222,24 @@ function FilterPicker({ beads }: { beads: Bead[] }): React.JSX.Element {
           {FILTER_FIELDS.map((field) => (
             <ComboboxGroup key={field}>
               <ComboboxGroupLabel>{FIELDS[field].label}</ComboboxGroupLabel>
-              {choicesOf(beads, field, filters[field]).map(({ value, count }) => {
-                const name = nameOf(field, value)
-                return (
-                  <ComboboxItem
-                    key={value}
-                    value={keyOf(field, value)}
-                    label={name}
-                    keywords={[FIELDS[field].label]}
-                  >
-                    <span className="truncate" title={name}>
-                      {name}
-                    </span>
-                    <Count>{count}</Count>
-                  </ComboboxItem>
-                )
-              })}
+              {choicesOf(field === 'type' ? withEpics : beads, field, filters[field]).map(
+                ({ value, count }) => {
+                  const name = nameOf(field, value)
+                  return (
+                    <ComboboxItem
+                      key={value}
+                      value={keyOf(field, value)}
+                      label={name}
+                      keywords={[FIELDS[field].label]}
+                    >
+                      <span className="truncate" title={name}>
+                        {name}
+                      </span>
+                      <Count>{count}</Count>
+                    </ComboboxItem>
+                  )
+                }
+              )}
             </ComboboxGroup>
           ))}
         </ComboboxList>
