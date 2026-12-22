@@ -194,3 +194,48 @@ test('the sidebar resizes by mouse and keyboard, and keeps its width', async () 
   await edge.dblclick()
   expect(await width()).toBe(240)
 })
+
+test('the open bead resizes from its left edge, and keeps its width', async () => {
+  const { page } = t
+  // In a column that a narrow board has to scroll to.
+  ledger.bd('update', model, '--status=blocked')
+  await expect(column('Blocked').locator(`[data-bead="${model}"]`)).toBeVisible()
+  await card(model).click()
+  const panel = page.getByRole('complementary', { name: model })
+  const edge = panel.getByRole('separator', { name: 'Resize the open bead' })
+  const width = async (): Promise<number> => (await panel.boundingBox())!.width
+  const drag = async (by: number): Promise<void> => {
+    const from = (await edge.boundingBox())!
+    await page.mouse.move(from.x + 3, 400)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 3 + by, 400, { steps: 5 })
+    await page.mouse.up()
+  }
+  expect(await width()).toBe(440)
+  await drag(-100)
+  expect(await width()).toBe(540)
+  await drag(500)
+  expect(await width()).toBe(320)
+  // The board keeps room for a column.
+  await drag(-900)
+  expect(await width()).toBe(740)
+  // Its own card stays in sight.
+  await expect
+    .poll(async () => {
+      const own = (await card(model).boundingBox())!
+      return own.x >= 240 && own.x + own.width <= (await panel.boundingBox())!.x
+    })
+    .toBe(true)
+  await edge.focus()
+  await page.keyboard.press('ArrowRight')
+  expect(await width()).toBe(724)
+
+  // At full size there is no edge, and shrinking it goes back to the same width.
+  await panel.getByRole('button', { name: 'Expand' }).click()
+  await expect(edge).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  expect(await width()).toBe(724)
+  await page.keyboard.press('Escape')
+  await card(picker).click()
+  await expect(page.getByRole('complementary', { name: picker })).toHaveCSS('width', '724px')
+})

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { PriorityMark, StatusMark } from '@renderer/components/marks'
+import { SidePanel } from '@renderer/components/SidePanel'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
 import {
   Select,
@@ -56,12 +57,14 @@ export function BeadPanel({
   const parent = bead.parent ? index.byId.get(bead.parent) : undefined
 
   return (
-    <aside
-      aria-label={bead.id}
-      className={cn(
-        'flex flex-col bg-surface',
-        expanded ? 'absolute inset-0 z-20' : 'w-[min(440px,45vw)] shrink-0 border-l border-line'
-      )}
+    <SidePanel
+      id="bead"
+      as="aside"
+      side="right"
+      label={bead.id}
+      resizeLabel="Resize the open bead"
+      fills={expanded}
+      className="bg-surface"
     >
       <header className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-5 app-drag">
         <span className="font-mono text-[12px] text-muted select-text app-no-drag">{bead.id}</span>
@@ -155,7 +158,7 @@ export function BeadPanel({
           )}
         </div>
       </div>
-    </aside>
+    </SidePanel>
   )
 }
 

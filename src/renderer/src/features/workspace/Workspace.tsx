@@ -1,6 +1,6 @@
 import type { Project } from '@shared/types'
 import { Columns3Icon, InfoIcon, ListIcon, ListTreeIcon, RefreshCwIcon } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
 import { BeadPanel } from '@renderer/features/bead/BeadPanel'
 import { NewBeadDialog } from '@renderer/features/bead/NewBeadDialog'
@@ -64,12 +64,19 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     return () => window.removeEventListener('keydown', onKey)
   }, [dialog, expanded, select, setExpanded])
 
-  // Opening the panel narrows the board, which can push the bead's own card out of sight.
+  // Opening or widening the panel narrows the board, which can push the bead's own card out of
+  // sight. Done once here as well, since the observer's first report comes a frame late.
+  const main = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (!selected || expanded) return
-    document
-      .querySelector(`[data-bead="${CSS.escape(selected)}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (!main.current || !selected || expanded) return
+    const reveal = (): void =>
+      document
+        .querySelector(`[data-bead="${CSS.escape(selected)}"]`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(main.current)
+    return () => observer.disconnect()
   }, [selected, expanded, layout])
 
   const index = useMemo(() => indexBeads(beads), [beads])
@@ -122,7 +129,11 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         onSearch={() => setDialog('palette')}
       />
       <div className="relative flex min-w-[620px] flex-1">
-        <main inert={open !== undefined && expanded} className="flex min-w-0 flex-1 flex-col">
+        <main
+          ref={main}
+          inert={open !== undefined && expanded}
+          className="flex min-w-[300px] flex-1 flex-col"
+        >
           <header className="flex h-11 shrink-0 items-center gap-2 px-4 app-drag">
             <h1 className="truncate font-semibold">{title}</h1>
             {epic && (

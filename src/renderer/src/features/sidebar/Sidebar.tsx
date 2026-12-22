@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ProgressRing } from '@renderer/components/marks'
+import { SidePanel } from '@renderer/components/SidePanel'
 import { IconButton } from '@renderer/components/ui'
 import {
   Menu,
@@ -23,10 +24,8 @@ import {
   MenuTrigger
 } from '@renderer/components/ui-sdk/menu'
 import { CLOSED, type Epic, type View } from '@renderer/features/board/model'
-import { SIDEBAR, useSidebar } from '@renderer/store/sidebar'
 import { useWorkspace } from '@renderer/store/workspace'
 import { toast } from '@ui-sdk/react/toast'
-import { ResizeEdge } from './ResizeEdge'
 
 const VIEWS: { kind: 'active' | 'ready' | 'all'; label: string; icon: LucideIcon }[] = [
   { kind: 'active', label: 'Active', icon: CircleDotIcon },
@@ -49,7 +48,6 @@ export function Sidebar({
 }): React.JSX.Element {
   const view = useWorkspace((s) => s.view)
   const show = useWorkspace((s) => s.show)
-  const width = useSidebar((s) => s.width)
   const [withClosed, setWithClosed] = useState(false)
   const open = epics.filter((epic) => epic.bead.status !== CLOSED)
   const closed = epics.length - open.length
@@ -58,10 +56,13 @@ export function Sidebar({
     (target.kind !== 'epic' || view.kind !== 'epic' || target.id === view.id)
 
   return (
-    <nav
-      aria-label="Project"
-      style={{ width, minWidth: SIDEBAR.min }}
-      className="relative flex flex-col border-r border-line bg-canvas"
+    <SidePanel
+      id="sidebar"
+      as="nav"
+      side="left"
+      label="Project"
+      resizeLabel="Resize the sidebar"
+      className="bg-canvas"
     >
       <div className="h-11 shrink-0 app-drag not-frameless:hidden" />
       <div className="flex items-center gap-1 px-2 pb-3 not-frameless:pt-2">
@@ -107,8 +108,7 @@ export function Sidebar({
           </button>
         )}
       </div>
-      <ResizeEdge />
-    </nav>
+    </SidePanel>
   )
 }
 
