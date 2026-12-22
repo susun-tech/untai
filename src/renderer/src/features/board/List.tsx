@@ -1,15 +1,23 @@
 import { useState } from 'react'
 import { PriorityLevel, StatusMark } from '@renderer/components/marks'
-import { statusLabel } from '@renderer/lib/labels'
+import { agoLabel, dateLabel, statusLabel } from '@renderer/lib/labels'
+import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Facts, ShortId, StatusMenu } from './Card'
 import { openBlockers, type Column, type Index } from './model'
 
 const PAGE = 100
 
+// The board narrows when a bead is open, and the title needs the room more.
+const PERSON = 'w-28 shrink-0 truncate pl-3 text-[12px] text-muted'
+const AUTHOR = `${PERSON} @max-4xl:hidden`
+const ASSIGNEE = `${PERSON} @max-2xl:hidden`
+const UPDATED =
+  'w-28 shrink-0 truncate pl-3 text-right text-[12px] text-muted tabular-nums @max-xl:hidden'
+
 export function List({ columns, index }: { columns: Column[]; index: Index }): React.JSX.Element {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+    <div className="@container min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       {columns
         .filter((column) => column.beads.length > 0)
         .map((column) => (
@@ -26,11 +34,16 @@ function Group({ column, index }: { column: Column; index: Index }): React.JSX.E
   const { status, beads } = column
   return (
     <section aria-label={statusLabel(status)} className="mb-3">
-      <h2 className="sticky top-0 z-10 flex h-9 items-center gap-2 rounded-[6px] bg-sunken px-3 font-medium">
-        <StatusMark status={status} />
-        {statusLabel(status)}
-        <span className="font-normal text-muted tabular-nums">{beads.length}</span>
-      </h2>
+      <div className="sticky top-0 z-10 flex h-9 items-center rounded-[6px] bg-sunken px-3">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 font-medium">
+          <StatusMark status={status} />
+          {statusLabel(status)}
+          <span className="font-normal text-muted tabular-nums">{beads.length}</span>
+        </h2>
+        <span className={AUTHOR}>Author</span>
+        <span className={ASSIGNEE}>Assignee</span>
+        <span className={UPDATED}>Updated</span>
+      </div>
       {beads.slice(0, count).map((bead) => (
         <StatusMenu key={bead.id} bead={bead}>
           <button
@@ -38,12 +51,27 @@ function Group({ column, index }: { column: Column; index: Index }): React.JSX.E
             data-bead={bead.id}
             aria-current={bead.id === selected || undefined}
             onClick={() => select(bead.id)}
-            className="focus-ring flex h-9 w-full cursor-pointer items-center gap-2 border-b border-line/60 px-3 text-left ring-within hover:bg-ink/5 aria-[current]:bg-accent/12"
+            className="focus-ring flex h-9 w-full cursor-pointer items-center border-b border-line/60 px-3 text-left ring-within hover:bg-ink/5 aria-[current]:bg-accent/12"
           >
-            <PriorityLevel priority={bead.priority} />
-            <ShortId id={bead.id} className="w-20 shrink-0 truncate text-muted" />
-            <span className="min-w-0 truncate">{bead.title}</span>
-            <Facts bead={bead} blockers={openBlockers(bead, index.byId).length} />
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <PriorityLevel priority={bead.priority} />
+              <ShortId id={bead.id} className="w-20 shrink-0 truncate text-muted" />
+              <span className="min-w-0 truncate">{bead.title}</span>
+              <Facts
+                bead={bead}
+                blockers={openBlockers(bead, index.byId).length}
+                withAssignee={false}
+              />
+            </span>
+            <span title={bead.created_by} className={AUTHOR}>
+              {bead.created_by}
+            </span>
+            <span title={bead.assignee} className={cn(ASSIGNEE, bead.assignee && 'text-ink')}>
+              {bead.assignee}
+            </span>
+            <span title={dateLabel(bead.updated_at)} className={UPDATED}>
+              {agoLabel(bead.updated_at)}
+            </span>
           </button>
         </StatusMenu>
       ))}

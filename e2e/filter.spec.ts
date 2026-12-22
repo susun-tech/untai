@@ -9,7 +9,7 @@ test.beforeAll(async () => {
   const epic = ledger.add('Billing', '--type=epic')
   ledger.add('Zero totals', '--type=bug', '--priority=0', '--labels=api', '--due=2020-01-02')
   ledger.add('Yearly plan', `--parent=${epic}`, '--priority=1', '--labels=api,web')
-  ledger.add('Add a logo', '--priority=2', '--labels=web')
+  ledger.add('Add a logo', '--priority=2', '--labels=web', '--assignee=Dewi')
   t = await launch()
   await chooseFolder(t, ledger.path)
 })
@@ -81,4 +81,17 @@ test('the breadcrumb leads back from an epic', async () => {
   await crumbs.getByRole('button').first().click()
   await expect(crumbs.getByRole('heading', { name: 'Active' })).toBeVisible()
   await expect(cards()).toHaveCount(3)
+})
+
+test('the list says who wrote a bead, who has it and when it changed', async () => {
+  const { page } = t
+  const author = JSON.parse(ledger.bd('list', '--json', '--brief', '--readonly'))[0].created_by
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+  const open = page.getByRole('region', { name: 'Open' })
+  for (const label of ['Author', 'Assignee', 'Updated'])
+    await expect(open.getByText(label, { exact: true })).toBeVisible()
+  const row = open.locator('[data-bead]', { hasText: 'Add a logo' })
+  await expect(row.getByText(author, { exact: true })).toBeVisible()
+  await expect(row.getByText('Dewi', { exact: true })).toBeVisible()
+  await expect(row).toContainText(/minute|min/)
 })

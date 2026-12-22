@@ -16,11 +16,14 @@ import { CLOSED, isOverdue } from './model'
 
 export function Facts({
   bead,
-  blockers
+  blockers,
+  withAssignee = true
 }: {
   bead: Bead
   blockers: number
+  withAssignee?: boolean
 }): React.JSX.Element | null {
+  const assignee = withAssignee ? bead.assignee : undefined
   // Many projects label a bug `bug` as well.
   const chips = new Set([
     ...(bead.issue_type === 'task' ? [] : [bead.issue_type]),
@@ -28,8 +31,7 @@ export function Facts({
   ])
   const due = bead.status === CLOSED ? undefined : bead.due_at
   const late = isOverdue(bead)
-  if (chips.size === 0 && blockers === 0 && !bead.comment_count && !bead.assignee && !due)
-    return null
+  if (chips.size === 0 && blockers === 0 && !bead.comment_count && !assignee && !due) return null
   return (
     <>
       {[...chips].slice(0, 3).map((label) => (
@@ -57,12 +59,12 @@ export function Facts({
             {bead.comment_count}
           </span>
         )}
-        {bead.assignee && (
+        {assignee && (
           <span
-            title={bead.assignee}
+            title={assignee}
             className="flex size-5 items-center justify-center rounded-full bg-accent/20 text-[10px] font-semibold text-ink"
           >
-            {initials(bead.assignee)}
+            {initials(assignee)}
           </span>
         )}
       </span>

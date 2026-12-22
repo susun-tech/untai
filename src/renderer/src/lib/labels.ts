@@ -30,4 +30,18 @@ const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: '
 
 export const shortDateLabel = (iso: string): string => SHORT_DATE.format(new Date(iso))
 
+const AGO = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' })
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+// 5 min ago, 3 hr ago, yesterday; a date once it is a month old.
+export function agoLabel(iso: string, now = Date.now()): string {
+  const past = Math.max(0, now - Date.parse(iso))
+  if (past < HOUR) return AGO.format(-Math.floor(past / MINUTE), 'minute')
+  if (past < DAY) return AGO.format(-Math.floor(past / HOUR), 'hour')
+  if (past < 30 * DAY) return AGO.format(-Math.floor(past / DAY), 'day')
+  return dateLabel(iso)
+}
+
 export const initials = (name: string): string => name.trim().slice(0, 2).toUpperCase()
