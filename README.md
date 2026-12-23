@@ -99,7 +99,7 @@ Untai is new. It's developed on macOS, and untested on Windows and Linux.
 
 ## Development
 
-You'll need Node 24 and pnpm 12.
+You'll need Node 24 and pnpm 12. Packaging the Mac app also needs Xcode 26 or later, for its icon.
 
 ```bash
 pnpm install

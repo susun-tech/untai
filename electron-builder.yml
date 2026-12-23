@@ -8,6 +8,9 @@ files:
 asarUnpack:
   - resources/**
 mac:
+  # Layered, with macOS's glass effects off: from a flat picture macOS 26 and later cut out the beads
+  # and bevelled them, which blurred the edges. Compiling it needs Xcode 26 or later.
+  icon: build/icon.icon
   # Signed with the Developer ID certificate in the keychain, if there is one. Notarized only when
   # APPLE_KEYCHAIN_PROFILE names a notarytool profile, as scripts/release-mac.mts does.
   hardenedRuntime: true
