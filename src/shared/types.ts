@@ -112,6 +112,25 @@ export interface ChangedBead {
 export type Unsent =
   { status: 'compared'; beads: ChangedBead[] } | { status: 'no-remote' | 'never' }
 
+// Where the app's updater is. A version is there while one is available, downloading or ready.
+export interface UpdateProgress {
+  // An available one waits for the user to choose Download; a ready one installs at quit.
+  status: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'
+  version: string | null
+  percent: number
+  error: string | null
+  // The user chose Later: it stays out of sight until the next launch, or a check by hand.
+  dismissed: boolean
+}
+
+export interface UpdateState extends UpdateProgress {
+  current: string
+  // A packaged build. Any other checks and asks nothing.
+  supported: boolean
+  // Whether it may check by itself. Null until the user has said.
+  automatic: boolean | null
+}
+
 export type LongText = 'description' | 'acceptance_criteria' | 'design' | 'notes'
 
 export type TextField = 'title' | LongText

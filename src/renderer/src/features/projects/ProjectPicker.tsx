@@ -3,6 +3,8 @@ import { FolderOpenIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Logo } from '@renderer/components/Logo'
 import { Button, IconButton } from '@renderer/components/ui'
+import { UpdateBadge } from '@renderer/features/updates/UpdateBadge'
+import { UpdateCards } from '@renderer/features/updates/UpdateCards'
 import { dateLabel } from '@renderer/lib/labels'
 import { useWorkspace } from '@renderer/store/workspace'
 
@@ -35,7 +37,9 @@ export function ProjectPicker(): React.JSX.Element {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="h-11 shrink-0 app-drag" />
+      <div className="flex h-11 shrink-0 items-center justify-end px-4 app-drag">
+        <UpdateBadge align="end" />
+      </div>
       <main className="mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center px-6 pb-24">
         <Logo className="mb-5 h-12 self-start" />
         <h1 className="text-[22px] font-semibold">Choose a project</h1>
@@ -91,6 +95,7 @@ export function ProjectPicker(): React.JSX.Element {
           </p>
         )}
       </main>
+      <UpdateCards />
     </div>
   )
 }

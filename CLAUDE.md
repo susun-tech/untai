@@ -14,7 +14,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 
 ## Layout
 
-- `src/main/`: `bd.ts` (running bd), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `ipc.ts`.
+- `src/main/`: `bd.ts` (running bd), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `updates.ts` and `updater.ts` (the app's updates), `menu.ts`, `ipc.ts`.
 - `src/shared/`: the types and the `window.api` contract that main, preload and renderer share.
 - `src/renderer/src/`: `store/workspace.ts` holds the open project; `features/board/model.ts` is the pure logic for views, columns and epics.
 
@@ -24,15 +24,19 @@ bd touches `.beads/last-touched` on each write and never on a read, so `watch.ts
 
 A change shows at once, then everything is read back. `epoch` in the store drops a read that started before a write.
 
+## Updates
+
+`updates.ts` runs electron-updater against this repository's published GitHub releases, as Susun does; `updater.ts` is its state, apart from Electron so it can be unit-tested. Nothing is checked until the user says yes (`updates.json` in userData) or chooses Check for Updates…, nothing downloads until they press Download, and it installs when the app quits. Restart now quits the usual way, so it waits for changes still being saved, and one that fails stops it (`cancelInstall`).
+
+`UNTAI_UPDATES=1` turns it on in an unpackaged app; `e2e/updates.spec.ts` uses it and replaces the library's calls, so it never shows that a real update installs. To try that, build two versions, signed but under another `appId`, `name` and `productName`, with a `generic` `publish` on a local server: under Untai's own names they would share its data.
+
 ## Releases
 
-A release is one disk image, for Apple silicon, built on the user's Mac: GitHub builds none. Pushing, tagging and publishing each need the user's go-ahead.
+A release is a disk image and a zip, for Apple silicon, built on the user's Mac: GitHub builds none. The app's updater installs from the zip. Pushing, tagging and publishing each need the user's go-ahead.
 
 1. Set the version in `package.json`, commit, and run `pnpm test:e2e`.
-2. `pnpm release:mac` (`scripts/release-mac.mts`, about 8 minutes) builds from that commit into `dist/release/`, signs and notarizes the app and the image, checks both, and writes `SHA256SUMS.txt`. It needs the Developer ID certificate and a `notarytool` keychain profile, `susun-notary` unless `APPLE_KEYCHAIN_PROFILE` names another.
+2. `pnpm release:mac` (`scripts/release-mac.mts`, about 8 minutes) builds from that commit into `dist/release/`, signs and notarizes the app and the image, checks both, writes `SHA256SUMS.txt`, and names the files to publish. It needs the Developer ID certificate and a `notarytool` keychain profile, `susun-notary` unless `APPLE_KEYCHAIN_PROFILE` names another.
 3. Try the app it built. An app opened from the Finder gets a bare `PATH`, but `open` in a terminal passes on the terminal's: `env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin open <app>` is the same as the Finder.
 4. Push, wait for GitHub's checks, then push the tag `v<version>`.
-5. Put `untai-<version>-arm64.dmg` and `SHA256SUMS.txt` on a GitHub release for the tag, as a draft first. Keep those names: the Homebrew cask is made from them.
+5. Put every file it names on a GitHub release for the tag, as a draft first. Keep their names. Without the zip and `latest-mac.yml`, every installed copy fails to update; without the image and `SHA256SUMS.txt`, the Homebrew cask can't.
 6. The cask in `susun-tech/homebrew-tap` moves to the new release once a day, or at once with `gh workflow run update.yml --repo susun-tech/homebrew-tap`.
-
-There is no updater in the app: people update with `brew upgrade` or a new download.

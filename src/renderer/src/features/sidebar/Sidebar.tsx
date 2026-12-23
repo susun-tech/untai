@@ -27,6 +27,7 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui-sdk/menu'
+import { UpdateBadge } from '@renderer/features/updates/UpdateBadge'
 import { useWorkspace } from '@renderer/store/workspace'
 import { toast } from '@ui-sdk/react/toast'
 
@@ -95,6 +96,7 @@ export function Sidebar({
           <span className="truncate">Sync history</span>
         </Row>
       </div>
+      <UpdateBadge offer side="top" align="start" className="mx-4 mb-4 shrink-0" />
     </SidePanel>
   )
 }

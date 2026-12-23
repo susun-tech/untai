@@ -3,6 +3,7 @@ import type { IpcResult } from '@shared/api'
 import type { BeadChange, NewBead, Project } from '@shared/types'
 import { change, comment, create, load, me, memories, show, sync, unsent } from './bd'
 import { forgetProject, knownProject, listProjects, openProject } from './projects'
+import { allowChecks, dismissUpdate, downloadUpdate, installUpdate, updateState } from './updates'
 import { watchProject } from './watch'
 
 function handle<A extends unknown[], T>(
@@ -56,4 +57,10 @@ export function registerIpc(): void {
   handle('beads:sync', (_event, project: string, anyway: boolean) =>
     sync(knownProject(project), anyway === true)
   )
+
+  handle('updates:state', () => updateState())
+  handle('updates:allow', (_event, automatic: boolean) => allowChecks(automatic === true))
+  handle('updates:download', () => downloadUpdate())
+  handle('updates:install', () => installUpdate())
+  handle('updates:later', () => dismissUpdate())
 }

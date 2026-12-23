@@ -7,7 +7,8 @@ import type {
   Project,
   ProjectData,
   SyncResult,
-  Unsent
+  Unsent,
+  UpdateState
 } from './types'
 
 export interface Api {
@@ -31,6 +32,15 @@ export interface Api {
     unsent: (project: string) => Promise<Unsent>
     // Pulls, then pushes. Beads that share a title stop it, unless told to go on.
     sync: (project: string, anyway: boolean) => Promise<SyncResult>
+  }
+  updates: {
+    state: () => Promise<UpdateState>
+    allow: (automatic: boolean) => Promise<void>
+    download: () => Promise<void>
+    // Quits, once every change is saved, and starts the new version.
+    install: () => Promise<void>
+    later: () => Promise<void>
+    onChanged: (listener: (state: UpdateState) => void) => () => void
   }
   // Calls back when something else, like an agent in a terminal, writes to the open project.
   onChanged: (listener: (project: string) => void) => () => void

@@ -82,7 +82,9 @@ For a Mac with Apple silicon, on macOS 13 or later:
 brew install --cask susun-tech/tap/untai
 ```
 
-Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest). Untai doesn't update itself: run `brew upgrade`, or download the new one. For anything else, build it from source.
+Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest). For anything else, build it from source.
+
+Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. **Check for Updates…** in the Untai menu checks at any time. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
 
 Untai also needs:
 

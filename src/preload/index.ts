@@ -7,6 +7,14 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   return result.value
 }
 
+function listen<T>(channel: string, listener: (value: T) => void): () => void {
+  const handler = (_event: IpcRendererEvent, value: T): void => listener(value)
+  ipcRenderer.on(channel, handler)
+  return () => {
+    ipcRenderer.removeListener(channel, handler)
+  }
+}
+
 const api: Api = {
   projects: {
     list: () => invoke('projects:list'),
@@ -25,13 +33,15 @@ const api: Api = {
     unsent: (project) => invoke('beads:unsent', project),
     sync: (project, anyway) => invoke('beads:sync', project, anyway)
   },
-  onChanged: (listener) => {
-    const handler = (_event: IpcRendererEvent, project: string): void => listener(project)
-    ipcRenderer.on('beads:changed', handler)
-    return () => {
-      ipcRenderer.removeListener('beads:changed', handler)
-    }
-  }
+  updates: {
+    state: () => invoke('updates:state'),
+    allow: (automatic) => invoke('updates:allow', automatic),
+    download: () => invoke('updates:download'),
+    install: () => invoke('updates:install'),
+    later: () => invoke('updates:later'),
+    onChanged: (listener) => listen('updates:changed', listener)
+  },
+  onChanged: (listener) => listen('beads:changed', listener)
 }
 
 contextBridge.exposeInMainWorld('api', api)

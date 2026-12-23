@@ -16,9 +16,19 @@ mac:
   target:
     - target: dmg
       arch: [arm64]
+    # What the app's updater installs from.
+    - target: zip
+      arch: [arm64]
   artifactName: ${name}-${version}-${arch}.${ext}
 dmg:
   sign: true
-  # Only an updater reads it, and Untai has none.
+  # release-mac.mts staples the image after its hash is taken, so it stays out of latest-mac.yml:
+  # the updater reads only the zip.
   writeUpdateInfo: false
 npmRebuild: false
+# Where the app's updater looks (src/main/updates.ts). The scripts pass `--publish never`:
+# electron-builder itself uploads nothing.
+publish:
+  provider: github
+  owner: susun-tech
+  repo: untai

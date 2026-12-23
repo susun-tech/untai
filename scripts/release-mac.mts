@@ -1,9 +1,6 @@
-// Builds a release's disk image on a Mac, for Apple silicon: signed, notarized, stapled and
-// checked, with its checksum. It uploads nothing. To release:
-//   1. Set the version in package.json, commit, and run `pnpm test:e2e`.
-//   2. Run `pnpm release:mac`, then open the app in dist/release/mac-arm64 and try it.
-//   3. Tag the commit v<version>, push both, and put the two files it names on a GitHub release.
-// Homebrew's cask (susun-tech/homebrew-tap) reads both from there.
+// Builds a release's files on a Mac, for Apple silicon: a disk image, and the zip the app's updater
+// installs from, signed, notarized and checked, with their checksums. It uploads nothing.
+// CLAUDE.md has the steps of a release.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,8 +12,10 @@ const PROFILE = process.env.APPLE_KEYCHAIN_PROFILE ?? 'susun-notary'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 const app = `${OUT}/mac-arm64/Untai.app`
-const name = `untai-${version}-arm64.dmg`
-const image = `${OUT}/${name}`
+const image = `untai-${version}-arm64.dmg`
+const zip = `untai-${version}-arm64.zip`
+// The last two are what the updater reads.
+const files = [image, zip, `${zip}.blockmap`, 'latest-mac.yml']
 
 function run(command: string, ...args: string[]): void {
   const env = { ...process.env, APPLE_KEYCHAIN_PROFILE: PROFILE }
@@ -33,16 +32,21 @@ rmSync(OUT, { recursive: true, force: true })
 run('pnpm', 'build')
 // Signs both and notarizes the app, but not the image.
 run('pnpm', 'exec', 'electron-builder', '--mac', '--publish=never', `-c.directories.output=${OUT}`)
-run('xcrun', 'notarytool', 'submit', image, '--keychain-profile', PROFILE, '--wait')
-run('xcrun', 'stapler', 'staple', image)
+run('xcrun', 'notarytool', 'submit', `${OUT}/${image}`, '--keychain-profile', PROFILE, '--wait')
+run('xcrun', 'stapler', 'staple', `${OUT}/${image}`)
 
 run('codesign', '--verify', '--deep', '--strict', app)
 run('spctl', '--assess', '--type', 'execute', '-v', app)
 run('xcrun', 'stapler', 'validate', app)
 const primary = ['--context', 'context:primary-signature']
-run('spctl', '--assess', '--type', 'open', ...primary, '-v', image)
-run('xcrun', 'stapler', 'validate', image)
+run('spctl', '--assess', '--type', 'open', ...primary, '-v', `${OUT}/${image}`)
+run('xcrun', 'stapler', 'validate', `${OUT}/${image}`)
 
-const hash = createHash('sha256').update(readFileSync(image)).digest('hex')
-writeFileSync(`${OUT}/SHA256SUMS.txt`, `${hash}  ${name}\n`)
-console.log(`Untai ${version} is ready: ${image} and ${OUT}/SHA256SUMS.txt`)
+const sums = files.map((file) => {
+  const hash = createHash('sha256').update(readFileSync(`${OUT}/${file}`))
+  return `${hash.digest('hex')}  ${file}\n`
+})
+writeFileSync(`${OUT}/SHA256SUMS.txt`, sums.join(''))
+console.log(
+  `Untai ${version} is ready. For the release, from ${OUT}: SHA256SUMS.txt ${files.join(' ')}`
+)

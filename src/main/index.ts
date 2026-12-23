@@ -4,6 +4,8 @@ import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron'
 import icon from '../../resources/icon.png?asset'
 import { isSaving, saved } from './bd'
 import { registerIpc } from './ipc'
+import { buildMenu } from './menu'
+import { cancelInstall, startUpdates, updateState } from './updates'
 
 // Shows wherever the page hasn't painted yet, so it matches --canvas in main.css.
 const background = (): string => (nativeTheme.shouldUseDarkColors ? '#1b1c20' : '#f4f4f6')
@@ -45,11 +47,23 @@ void app.whenReady().then(() => {
     for (const window of BrowserWindow.getAllWindows()) window.setBackgroundColor(background())
   })
 
-  registerIpc()
-  createWindow()
-  app.on('activate', () => {
+  const showWindow = (): void => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
+  }
+  // Its tick follows the answer given in the window.
+  let ticked: boolean | null | undefined
+  const updateMenu = (): void => {
+    const { automatic } = updateState()
+    if (automatic === ticked) return
+    ticked = automatic
+    buildMenu(showWindow)
+  }
+
+  registerIpc()
+  startUpdates(updateMenu)
+  updateMenu()
+  createWindow()
+  app.on('activate', showWindow)
 })
 
 // Quitting would take down a bd that is still writing, and the changes waiting behind it. So it
@@ -66,6 +80,7 @@ app.on('before-quit', (event) => {
     waiting = null
     wait.abort()
     if (worked || BrowserWindow.getAllWindows().length === 0) app.quit()
+    else cancelInstall()
   })
 })
 

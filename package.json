@@ -1,7 +1,7 @@
 {
   "name": "untai",
   "productName": "Untai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A desktop board for beads (bd) issue databases",
   "main": "./out/main/index.js",
@@ -32,7 +32,8 @@
     "release:mac": "node scripts/release-mac.mts"
   },
   "dependencies": {
-    "@electron-toolkit/utils": "^4.0.0"
+    "@electron-toolkit/utils": "^4.0.0",
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^2.0.0",
