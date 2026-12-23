@@ -23,3 +23,16 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 bd touches `.beads/last-touched` on each write and never on a read, so `watch.ts` watches that file. The database's own files change on reads too. A `bd dolt pull` isn't seen by the watcher; the window reloads when it gets the focus.
 
 A change shows at once, then everything is read back. `epoch` in the store drops a read that started before a write.
+
+## Releases
+
+A release is one disk image, for Apple silicon, built on the user's Mac: GitHub builds none. Pushing, tagging and publishing each need the user's go-ahead.
+
+1. Set the version in `package.json`, commit, and run `pnpm test:e2e`.
+2. `pnpm release:mac` (`scripts/release-mac.mts`, about 8 minutes) builds from that commit into `dist/release/`, signs and notarizes the app and the image, checks both, and writes `SHA256SUMS.txt`. It needs the Developer ID certificate and a `notarytool` keychain profile, `susun-notary` unless `APPLE_KEYCHAIN_PROFILE` names another.
+3. Try the app it built. An app opened from the Finder gets a bare `PATH`, but `open` in a terminal passes on the terminal's: `env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin open <app>` is the same as the Finder.
+4. Push, wait for GitHub's checks, then push the tag `v<version>`.
+5. Put `untai-<version>-arm64.dmg` and `SHA256SUMS.txt` on a GitHub release for the tag, as a draft first. Keep those names: the Homebrew cask is made from them.
+6. The cask in `susun-tech/homebrew-tap` moves to the new release once a day, or at once with `gh workflow run update.yml --repo susun-tech/homebrew-tap`.
+
+There is no updater in the app: people update with `brew upgrade` or a new download.
