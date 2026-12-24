@@ -11,6 +11,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 - **Run `pnpm test:e2e` before pushing a change to the app.** GitHub runs only the formatting, lint, type and unit checks.
 - **Never test against a real beads project.** End-to-end tests make their own (`Ledger` in `e2e/app.ts`).
 - **An end-to-end test starts the app with `launch()`** (`e2e/app.ts`), which keeps its windows out of sight (`e2e/background.cjs`). Started any other way, they appear on the user's screen. `pnpm test:e2e --headed` shows them.
+- **Tell the user before opening the real app**, built or installed, as step 3 of a release does. It comes to the front over their work, even with `open -g`.
 - State is never shown by colour alone.
 
 ## Layout
