@@ -28,6 +28,8 @@ export interface Bead {
   created_at: string
   created_by?: string
   updated_at: string
+  // When it was first in progress; it stays if the bead goes back to open.
+  started_at?: string
   closed_at?: string
   close_reason?: string
   due_at?: string

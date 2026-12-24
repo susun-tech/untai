@@ -14,8 +14,9 @@ const PAGE = 100
 const PERSON = 'w-28 shrink-0 truncate pl-3 text-[12px] text-muted'
 const AUTHOR = `${PERSON} @max-4xl:hidden`
 const ASSIGNEE = `${PERSON} @max-2xl:hidden`
-const UPDATED =
-  'w-28 shrink-0 truncate pl-3 text-right text-[12px] text-muted tabular-nums @max-xl:hidden'
+const DATE = 'w-28 shrink-0 truncate pl-3 text-right text-[12px] text-muted tabular-nums'
+const CREATED = `${DATE} @max-[960px]:hidden`
+const UPDATED = `${DATE} @max-xl:hidden`
 
 // What a heading sorts by when chosen, then when chosen again.
 const HEADINGS: {
@@ -40,12 +41,20 @@ const HEADINGS: {
     className: ASSIGNEE
   },
   {
+    label: 'Created',
+    sorts: [
+      { sort: 'newest', says: 'newest first', icon: ArrowDownIcon },
+      { sort: 'oldest', says: 'oldest first', icon: ArrowUpIcon }
+    ],
+    // The arrow goes before the word, which stays above the ends of the dates.
+    className: cn(CREATED, 'flex-row-reverse')
+  },
+  {
     label: 'Updated',
     sorts: [
       { sort: 'updated', says: 'newest first', icon: ArrowDownIcon },
       { sort: 'stalest', says: 'oldest first', icon: ArrowUpIcon }
     ],
-    // The arrow goes before the word, which stays above the ends of the dates.
     className: cn(UPDATED, 'flex-row-reverse')
   }
 ]
@@ -125,6 +134,9 @@ function Group({ column, index }: { column: Column; index: Index }): React.JSX.E
             </span>
             <span title={bead.assignee} className={cn(ASSIGNEE, bead.assignee && 'text-ink')}>
               {bead.assignee}
+            </span>
+            <span title={dateLabel(bead.created_at)} className={CREATED}>
+              {agoLabel(bead.created_at)}
             </span>
             <span title={dateLabel(bead.updated_at)} className={UPDATED}>
               {agoLabel(bead.updated_at)}

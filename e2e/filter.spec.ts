@@ -86,17 +86,17 @@ test('the breadcrumb leads back from an epic', async () => {
   await expect(cards()).toHaveCount(3)
 })
 
-test('the list says who wrote a bead, who has it and when it changed', async () => {
+test('the list says who wrote a bead, who has it, and when it was made and changed', async () => {
   const { page } = t
   const author = JSON.parse(ledger.bd('list', '--json', '--brief', '--readonly'))[0].created_by
   await page.getByRole('button', { name: 'List', exact: true }).click()
   const open = page.getByRole('region', { name: 'Open' })
-  for (const label of ['Author', 'Assignee', 'Updated'])
+  for (const label of ['Author', 'Assignee', 'Created', 'Updated'])
     await expect(open.getByText(label, { exact: true })).toBeVisible()
   const row = open.locator('[data-bead]', { hasText: 'Add a logo' })
   await expect(row.getByText(author, { exact: true })).toBeVisible()
   await expect(row.getByText('Dewi', { exact: true })).toBeVisible()
-  await expect(row).toContainText(/minute|min/)
+  await expect(row.getByText(/^this minute$|^\d+ min\. ago$/)).toHaveCount(2)
 })
 
 test('the headings of the list sort it, in step with the Sort button', async () => {
@@ -124,8 +124,14 @@ test('the headings of the list sort it, in step with the Sort button', async () 
   await expect(cards().last()).toContainText('Yearly plan')
   await expect(sortedBy('Least recently updated')).toBeVisible()
 
+  await heading(/^Created$/).click()
+  await expect(sortedBy('Newest')).toBeVisible()
+  await heading(/^Created, sorted newest first$/).click()
+  await expect(sortedBy('Oldest')).toBeVisible()
+  await expect(heading(/^Created, sorted oldest first$/)).toBeVisible()
+
   // The button's own menu moves the headings.
-  await sortedBy('Least recently updated').click()
+  await sortedBy('Oldest').click()
   await page.getByRole('menuitemradio', { name: 'Author, Z to A' }).click()
   await expect(heading(/^Author, sorted Z to A$/)).toBeVisible()
   await expect(heading(/^Updated$/)).toBeVisible()

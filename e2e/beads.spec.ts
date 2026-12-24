@@ -32,6 +32,21 @@ test('a change made in a terminal shows up by itself', async () => {
   await expect(card(model)).toContainText('Schedule model and migration')
 })
 
+test('an open bead says when it was created, and when it was started once it has been', async () => {
+  const year = new Date().getFullYear()
+  const dates = t.page.getByRole('complementary').locator('dl')
+  await card(picker).click()
+  await expect(dates).toHaveText(new RegExp(`^Created.*${year} by .+Updated.*${year}$`))
+  await expect(dates).not.toContainText('Started')
+  ledger.bd('update', picker, '--status=in_progress')
+  await expect(dates).toHaveText(new RegExp(`^Created.*Started.*${year}Updated.*${year}$`))
+  // Going back to open doesn't take away when it was first started.
+  ledger.bd('update', picker, '--status=open')
+  await expect(t.page.getByRole('combobox', { name: 'Status' })).toContainText('Open')
+  await expect(dates).toContainText('Started')
+  await t.page.getByRole('button', { name: 'Close', exact: true }).click()
+})
+
 test('an epic shows only what is inside it', async () => {
   await t.page
     .getByRole('navigation', { name: 'Project' })

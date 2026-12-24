@@ -12,7 +12,14 @@ import {
   SelectValue
 } from '@renderer/components/ui-sdk/select'
 import { choicesOf, openBlockers, type Index } from '@renderer/features/board/model'
-import { PRIORITIES, STATUSES, TYPES, dateLabel, statusLabel } from '@renderer/lib/labels'
+import {
+  PRIORITIES,
+  STATUSES,
+  TYPES,
+  dateLabel,
+  momentLabel,
+  statusLabel
+} from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
 import { AssigneePicker } from './AssigneePicker'
@@ -170,12 +177,7 @@ export function BeadPanel({
             <AssigneePicker bead={bead} />
           </div>
           <LabelPicker bead={bead} />
-          <p className="mt-3 text-[12px] text-muted">
-            {[
-              ...(bead.created_by ? [`by ${bead.created_by}`] : []),
-              `updated ${dateLabel(bead.updated_at)}`
-            ].join(' · ')}
-          </p>
+          <Dates bead={bead} />
 
           {error && (
             <p role="alert" className="mt-4 text-danger">
@@ -204,6 +206,30 @@ export function BeadPanel({
         </div>
       </div>
     </SidePanel>
+  )
+}
+
+function Dates({ bead }: { bead: Bead }): React.JSX.Element {
+  const dates = [
+    { label: 'Created', at: bead.created_at, by: bead.created_by },
+    { label: 'Started', at: bead.started_at },
+    { label: 'Updated', at: bead.updated_at }
+  ]
+  return (
+    <dl className="mt-3 grid w-fit grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px] text-muted">
+      {dates.map(
+        ({ label, at, by }) =>
+          at && (
+            <div key={label} title={momentLabel(at)} className="contents">
+              <dt>{label}</dt>
+              <dd className="text-ink">
+                {dateLabel(at)}
+                {by && <span className="text-muted"> by {by}</span>}
+              </dd>
+            </div>
+          )
+      )}
+    </dl>
   )
 }
 
