@@ -1,9 +1,17 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { IpcResult } from '@shared/api'
-import type { BeadChange, NewBead, Project } from '@shared/types'
+import type { BeadChange, NewBead, Project, Theme } from '@shared/types'
 import { change, comment, create, load, me, memories, show, sync, unsent } from './bd'
 import { forgetProject, knownProject, listProjects, openProject } from './projects'
-import { allowChecks, dismissUpdate, downloadUpdate, installUpdate, updateState } from './updates'
+import { getSettings, setTheme } from './settings'
+import {
+  allowChecks,
+  checkNow,
+  dismissUpdate,
+  downloadUpdate,
+  installUpdate,
+  updateState
+} from './updates'
 import { watchProject } from './watch'
 
 function handle<A extends unknown[], T>(
@@ -58,8 +66,12 @@ export function registerIpc(): void {
     sync(knownProject(project), anyway === true)
   )
 
+  handle('settings:get', () => getSettings())
+  handle('settings:setTheme', (_event, theme: Theme) => setTheme(theme))
+
   handle('updates:state', () => updateState())
   handle('updates:allow', (_event, automatic: boolean) => allowChecks(automatic === true))
+  handle('updates:check', () => checkNow())
   handle('updates:download', () => downloadUpdate())
   handle('updates:install', () => installUpdate())
   handle('updates:later', () => dismissUpdate())

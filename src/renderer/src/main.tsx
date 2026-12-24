@@ -3,6 +3,7 @@ import './assets/main.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { SettingsWindow } from './features/settings/SettingsWindow'
 import { followUpdates } from './store/updates'
 
 if (navigator.userAgent.includes('Mac')) document.documentElement.dataset.frameless = ''
@@ -10,7 +11,5 @@ if (navigator.userAgent.includes('Mac')) document.documentElement.dataset.framel
 followUpdates()
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
+  <StrictMode>{location.hash === '#settings' ? <SettingsWindow /> : <App />}</StrictMode>
 )

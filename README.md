@@ -26,6 +26,7 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 - **Mine** is what is assigned to you, by the name bd uses for you or one you pick. **Due soon** is what is late or due within a week.
 - **⌘K** finds any bead, and **C** writes a new one.
 - Every change can be undone, from its notice or with **⌘Z**.
+- Light and dark, like your system or as you choose in **Settings** (**⌘,**).
 - A change made in a terminal, or by an AI agent, shows up by itself.
 
 <picture>
@@ -84,7 +85,7 @@ brew install --cask susun-tech/tap/untai
 
 Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest). For anything else, build it from source.
 
-Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. **Check for Updates…** in the Untai menu checks at any time. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
+Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. **Check for Updates…** in the Untai menu checks at any time, and Settings turns the automatic checks on or off. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
 
 Untai also needs:
 

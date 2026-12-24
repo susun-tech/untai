@@ -49,7 +49,7 @@ function start(): ReturnType<typeof fake> & { updates: Updates; changes: UpdateP
 describe('the updater state', () => {
   it('starts idle', () => {
     const { updates } = start()
-    expect(updates.state()).toMatchObject({ status: 'idle', version: null })
+    expect(updates.state()).toMatchObject({ status: 'idle', version: null, checkedAt: null })
   })
 
   it('finds nothing newer', async () => {
@@ -57,7 +57,11 @@ describe('the updater state', () => {
     const done = updates.check()
     expect(updates.state().status).toBe('checking')
     emit('update-not-available', {})
-    expect(await done).toMatchObject({ status: 'idle', error: null })
+    expect(await done).toMatchObject({
+      status: 'idle',
+      error: null,
+      checkedAt: expect.any(Number)
+    })
     expect(changes.map((s) => s.status)).toEqual(['checking', 'idle'])
   })
 
@@ -91,7 +95,12 @@ describe('the updater state', () => {
     updates.download()
     failDownload(new Error('disk full'))
     await Promise.resolve()
-    expect(updates.state()).toMatchObject({ status: 'error', error: 'disk full', version: null })
+    expect(updates.state()).toMatchObject({
+      status: 'error',
+      error: 'disk full',
+      failed: 'download',
+      version: null
+    })
   })
 
   it('reports a failed check once, from the event or the rejection', async () => {
@@ -110,14 +119,19 @@ describe('the updater state', () => {
     const { updates, finish } = start()
     const done = updates.check()
     finish(new Error('no feed'))
-    expect(await done).toMatchObject({ status: 'error', error: 'no feed' })
+    expect(await done).toMatchObject({
+      status: 'error',
+      error: 'no feed',
+      failed: 'check',
+      checkedAt: null
+    })
   })
 
   it('goes back to idle when the library skips the check', async () => {
     const { updates, finish } = start()
     const done = updates.check()
     finish()
-    expect(await done).toMatchObject({ status: 'idle' })
+    expect(await done).toMatchObject({ status: 'idle', checkedAt: null })
   })
 
   it('checks again after an error', async () => {
@@ -126,7 +140,7 @@ describe('the updater state', () => {
     emit('error', new Error('offline'))
     await failed
     const done = updates.check()
-    expect(updates.state()).toMatchObject({ status: 'checking', error: null })
+    expect(updates.state()).toMatchObject({ status: 'checking', error: null, failed: null })
     emit('update-not-available', {})
     expect((await done).status).toBe('idle')
     expect(checks()).toBe(2)

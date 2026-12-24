@@ -6,7 +6,9 @@ import type {
   NewBead,
   Project,
   ProjectData,
+  Settings,
   SyncResult,
+  Theme,
   Unsent,
   UpdateState
 } from './types'
@@ -33,9 +35,15 @@ export interface Api {
     // Pulls, then pushes. Beads that share a title stop it, unless told to go on.
     sync: (project: string, anyway: boolean) => Promise<SyncResult>
   }
+  settings: {
+    get: () => Promise<Settings>
+    setTheme: (theme: Theme) => Promise<void>
+  }
   updates: {
     state: () => Promise<UpdateState>
     allow: (automatic: boolean) => Promise<void>
+    // How it goes is in the state.
+    check: () => Promise<void>
     download: () => Promise<void>
     // Quits, once every change is saved, and starts the new version.
     install: () => Promise<void>

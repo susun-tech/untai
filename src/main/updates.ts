@@ -1,6 +1,6 @@
 // The app's updates: electron-updater, which reads this repository's GitHub releases (`publish` in
 // electron-builder.yml), behind the state in updater.ts. Only a packaged build updates itself. It
-// checks once the user has said it may, or chooses Check for Updates…. A new version is offered,
+// checks once the user has said it may, or asks: Check for Updates… in the menu, or Check now in Settings. A new version is offered,
 // downloads when the user chooses to, and installs when the app quits.
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
@@ -8,6 +8,7 @@ import { app, BrowserWindow, dialog, type MessageBoxOptions } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { UpdateState } from '@shared/types'
 import { createUpdates, type Updates } from './updater'
+import { visibleMainWindow } from './windows'
 
 // UNTAI_UPDATES=1 turns it on in an unpackaged app, for the end-to-end tests, which stand in for
 // the library's checks.
@@ -16,7 +17,6 @@ const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
 
 let updates: Updates | null = null
 let automatic: boolean | null = null
-let changed = (): void => undefined
 // The app is quitting to install the update, at the user's word.
 let installing = false
 
@@ -38,7 +38,9 @@ export function updateState(): UpdateState {
     version: null,
     percent: 0,
     error: null,
-    dismissed: false
+    dismissed: false,
+    failed: null,
+    checkedAt: null
   }
   return { ...progress, current: app.getVersion(), supported: SUPPORTED, automatic }
 }
@@ -46,16 +48,14 @@ export function updateState(): UpdateState {
 function send(): void {
   for (const window of BrowserWindow.getAllWindows())
     window.webContents.send('updates:changed', updateState())
-  changed()
 }
 
 function checkIfAllowed(): void {
   if (automatic) void updates?.check()
 }
 
-// Checks now, if it may, and every six hours. `onChange` runs after each change to the state.
-export function startUpdates(onChange: () => void): void {
-  changed = onChange
+// Checks now, if it may, and every six hours.
+export function startUpdates(): void {
   if (!SUPPORTED) return
   automatic = readAnswer()
   autoUpdater.autoDownload = false
@@ -80,7 +80,8 @@ export function allowChecks(allowed: boolean): void {
 }
 
 function messageBox(options: MessageBoxOptions): Promise<unknown> {
-  const window = BrowserWindow.getFocusedWindow()
+  // Not on Settings, which the main window may be about to cover.
+  const window = visibleMainWindow()
   return window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options)
 }
 
@@ -109,6 +110,12 @@ export async function checkFromMenu(): Promise<void> {
       message: 'Untai couldn’t check for updates',
       detail: error ?? ''
     })
+}
+
+// Check now in the Settings window, which shows how it goes.
+export function checkNow(): void {
+  updates?.reveal()
+  void updates?.check()
 }
 
 export const downloadUpdate = (): void => updates?.download()

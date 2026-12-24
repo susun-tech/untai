@@ -1,0 +1,87 @@
+// The app's windows: the main one, and Settings. Both load the same page; the Settings window's URL
+// ends in #settings.
+import { join } from 'path'
+import { is } from '@electron-toolkit/utils'
+import { BrowserWindow, nativeTheme, shell, type BrowserWindowConstructorOptions } from 'electron'
+import icon from '../../resources/icon.png?asset'
+
+const MAC = process.platform === 'darwin'
+
+let mainWindow: BrowserWindow | null = null
+let settingsWindow: BrowserWindow | null = null
+
+// Shows wherever the page hasn't painted yet, so it matches --canvas in main.css.
+const background = (): string => (nativeTheme.shouldUseDarkColors ? '#1b1c20' : '#f4f4f6')
+
+export function followTheme(): void {
+  nativeTheme.on('updated', () => {
+    for (const window of BrowserWindow.getAllWindows()) window.setBackgroundColor(background())
+  })
+}
+
+function open(options: BrowserWindowConstructorOptions, hash = ''): BrowserWindow {
+  const window = new BrowserWindow({
+    ...options,
+    show: false,
+    backgroundColor: background(),
+    autoHideMenuBar: true,
+    // The page's 44px top band takes the title bar's place, with the traffic lights in it.
+    ...(MAC
+      ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 16, y: 15 } }
+      : { icon }),
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: true }
+  })
+  window.on('ready-to-show', () => window.show())
+
+  // Links in a bead's text open in the browser; nothing takes the window off the app's own page.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  window.webContents.on('will-navigate', (event) => event.preventDefault())
+
+  if (is.dev && process.env['ELECTRON_RENDERER_URL'])
+    void window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${hash}`)
+  else void window.loadFile(join(__dirname, '../renderer/index.html'), { hash })
+  return window
+}
+
+export const hasMainWindow = (): boolean => mainWindow !== null
+
+export const visibleMainWindow = (): BrowserWindow | null =>
+  mainWindow?.isVisible() ? mainWindow : null
+
+export function openMainWindow(): void {
+  if (mainWindow) return
+  mainWindow = open({ width: 1280, height: 820, minWidth: 860, minHeight: 540 })
+  mainWindow.on('closed', () => {
+    mainWindow = null
+    // Off macOS the app quits with its last window, which is never to be this one.
+    if (!MAC) settingsWindow?.close()
+  })
+}
+
+// In front of Settings too.
+export function showMainWindow(): void {
+  if (mainWindow) mainWindow.show()
+  else openMainWindow()
+}
+
+export function openSettingsWindow(): void {
+  if (settingsWindow) return settingsWindow.show()
+  settingsWindow = open(
+    {
+      width: 640,
+      height: 400,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      title: 'Settings'
+    },
+    'settings'
+  )
+  settingsWindow.on('closed', () => {
+    settingsWindow = null
+  })
+}

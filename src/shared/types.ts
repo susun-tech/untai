@@ -123,6 +123,10 @@ export interface UpdateProgress {
   error: string | null
   // The user chose Later: it stays out of sight until the next launch, or a check by hand.
   dismissed: boolean
+  // What went wrong, when the status is `error`.
+  failed: 'check' | 'download' | null
+  // When a check last had an answer, since the app opened.
+  checkedAt: number | null
 }
 
 export interface UpdateState extends UpdateProgress {
@@ -131,6 +135,13 @@ export interface UpdateState extends UpdateProgress {
   supported: boolean
   // Whether it may check by itself. Null until the user has said.
   automatic: boolean | null
+}
+
+export const THEMES = ['system', 'light', 'dark'] as const
+export type Theme = (typeof THEMES)[number]
+
+export interface Settings {
+  theme: Theme
 }
 
 export type LongText = 'description' | 'acceptance_criteria' | 'design' | 'notes'

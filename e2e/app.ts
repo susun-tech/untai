@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -42,8 +42,13 @@ export interface TestApp {
 }
 
 // The windows are kept out of sight (background.cjs) unless Playwright was given --headed.
-export async function launch(env: Record<string, string> = {}): Promise<TestApp> {
+// `files` are put in its userData folder first, by name.
+export async function launch(
+  env: Record<string, string> = {},
+  files: Record<string, string> = {}
+): Promise<TestApp> {
   const dir = mkdtempSync(join(tmpdir(), 'untai-user-'))
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
   const background = test.info().project.use.headless !== false
   const app = await electron.launch({
     args: [
@@ -82,4 +87,16 @@ export async function chooseFolder({ app, page }: TestApp, folder: string): Prom
     })) as typeof dialog.showOpenDialog
   }, folder)
   await page.getByRole('button', { name: 'Open folder…' }).click()
+}
+
+export const pressInMenu = ({ app }: TestApp, label: string): Promise<void> =>
+  app.evaluate(({ Menu }, wanted) => {
+    const items = Menu.getApplicationMenu()!.items.flatMap((menu) => menu.submenu?.items ?? [])
+    items.find((item) => item.label === wanted)!.click()
+  }, label)
+
+export async function openSettings(t: TestApp): Promise<Page> {
+  const opened = t.app.waitForEvent('window')
+  await pressInMenu(t, 'Settings…')
+  return opened
 }

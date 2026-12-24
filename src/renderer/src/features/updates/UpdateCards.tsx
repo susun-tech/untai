@@ -24,7 +24,7 @@ export function UpdateCards(): React.JSX.Element | null {
       <p className="mt-1 text-[12px] text-muted">
         Untai would ask GitHub for the latest version now and then, and tell you when there is a new
         one. Nothing downloads until you say so, and nothing about your beads is sent. You can
-        change this in the menu.
+        change this in Settings.
       </p>
       <div className="mt-3 flex justify-end gap-2">
         <Button onClick={() => void window.api.updates.allow(false)}>No</Button>

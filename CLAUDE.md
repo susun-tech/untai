@@ -16,7 +16,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 
 ## Layout
 
-- `src/main/`: `bd.ts` (running bd), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `updates.ts` and `updater.ts` (the app's updates), `menu.ts`, `ipc.ts`.
+- `src/main/`: `bd.ts` (running bd), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `updates.ts` and `updater.ts` (the app's updates), `windows.ts` (the main window and Settings, whose URL ends in `#settings`), `settings.ts` (what Settings changes, in userData), `menu.ts`, `ipc.ts`.
 - `src/shared/`: the types and the `window.api` contract that main, preload and renderer share.
 - `src/renderer/src/`: `store/workspace.ts` holds the open project; `features/board/model.ts` is the pure logic for views, columns and epics.
 - `build/icon.icon`: the Mac app's icon in layers, with colours for macOS's dark and tinted styles. `build/icon.svg` and the two `icon.png` files draw the same logo flat, so change them together.
@@ -29,7 +29,7 @@ A change shows at once, then everything is read back. `epoch` in the store drops
 
 ## Updates
 
-`updates.ts` runs electron-updater against this repository's published GitHub releases, as Susun does; `updater.ts` is its state, apart from Electron so it can be unit-tested. Nothing is checked until the user says yes (`updates.json` in userData) or chooses Check for Updates…, nothing downloads until they press Download, and it installs when the app quits. Restart now quits the usual way, so it waits for changes still being saved, and one that fails stops it (`cancelInstall`).
+`updates.ts` runs electron-updater against this repository's published GitHub releases, as Susun does; `updater.ts` is its state, apart from Electron so it can be unit-tested. Nothing is checked until the user says yes (`updates.json` in userData) or asks (Check for Updates… in the menu, Check now in Settings), nothing downloads until they press Download, and it installs when the app quits. Restart now quits the usual way, so it waits for changes still being saved, and one that fails stops it (`cancelInstall`).
 
 `UNTAI_UPDATES=1` turns it on in an unpackaged app; `e2e/updates.spec.ts` uses it and replaces the library's calls, so it never shows that a real update installs. To try that, build two versions, signed but under another `appId`, `name` and `productName`, with a `generic` `publish` on a local server: under Untai's own names they would share its data.
 

@@ -43,7 +43,9 @@ export function createUpdates(options: {
     version: null,
     percent: 0,
     error: null,
-    dismissed: false
+    dismissed: false,
+    failed: null,
+    checkedAt: null
   }
   // Those waiting for the check under way.
   let waiting: ((state: UpdateProgress) => void)[] = []
@@ -52,6 +54,13 @@ export function createUpdates(options: {
     state = { ...state, ...changes }
     onChange(state)
   }
+  const fail = (error: Error): void =>
+    set({
+      status: 'error',
+      version: null,
+      error: error.message,
+      failed: state.status === 'downloading' ? 'download' : 'check'
+    })
   // The check is over, however it went.
   const settle = (): void => {
     const resolvers = waiting
@@ -60,11 +69,11 @@ export function createUpdates(options: {
   }
 
   updater.on('update-available', ({ version }) => {
-    set({ status: 'available', version, percent: 0, error: null })
+    set({ status: 'available', version, percent: 0, error: null, checkedAt: Date.now() })
     settle()
   })
   updater.on('update-not-available', () => {
-    set({ status: 'idle', version: null, error: null })
+    set({ status: 'idle', version: null, error: null, checkedAt: Date.now() })
     settle()
   })
   updater.on('download-progress', ({ percent }) => {
@@ -76,7 +85,7 @@ export function createUpdates(options: {
   updater.on('error', (error) => {
     // An update already downloaded still installs at quit: a later check failing doesn't lose it.
     if (state.status === 'ready') return
-    set({ status: 'error', version: null, error: error.message })
+    fail(error)
     settle()
   })
 
@@ -93,7 +102,7 @@ export function createUpdates(options: {
       }
       const done = new Promise<UpdateProgress>((resolve) => waiting.push(resolve))
       if (state.status === 'checking') return done
-      set({ status: 'checking', error: null })
+      set({ status: 'checking', error: null, failed: null })
       updater.checkForUpdates().then(
         () => {
           // The library said nothing either way (it skips the check in an unpackaged app).
@@ -102,9 +111,7 @@ export function createUpdates(options: {
         },
         (error: Error) => {
           // Usually the 'error' event has said so already.
-          if (state.status === 'checking') {
-            set({ status: 'error', error: error.message })
-          }
+          if (state.status === 'checking') fail(error)
           settle()
         }
       )
@@ -115,9 +122,7 @@ export function createUpdates(options: {
       set({ status: 'downloading', percent: 0, dismissed: false })
       updater.downloadUpdate().catch((error: Error) => {
         // Usually the 'error' event has said so already.
-        if (state.status === 'downloading') {
-          set({ status: 'error', version: null, error: error.message })
-        }
+        if (state.status === 'downloading') fail(error)
       })
     },
     dismiss() {

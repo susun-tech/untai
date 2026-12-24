@@ -33,9 +33,14 @@ const api: Api = {
     unsent: (project) => invoke('beads:unsent', project),
     sync: (project, anyway) => invoke('beads:sync', project, anyway)
   },
+  settings: {
+    get: () => invoke('settings:get'),
+    setTheme: (theme) => invoke('settings:setTheme', theme)
+  },
   updates: {
     state: () => invoke('updates:state'),
     allow: (automatic) => invoke('updates:allow', automatic),
+    check: () => invoke('updates:check'),
     download: () => invoke('updates:download'),
     install: () => invoke('updates:install'),
     later: () => invoke('updates:later'),

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { Ledger, chooseFolder, launch, type TestApp } from './app'
+import { Ledger, chooseFolder, launch, openSettings, pressInMenu, type TestApp } from './app'
 
 // An app that may update itself (UNTAI_UPDATES), with nothing reaching the network: the library's
 // calls are replaced, and each test sends its events, as a release found on GitHub would.
@@ -66,23 +66,12 @@ const emit = (t: TestApp, event: string, value: unknown): Promise<void> =>
 
 const calls = (t: TestApp): Promise<Calls> => t.app.evaluate(() => (globalThis as Globals).calls)
 
-const inMenu = (t: TestApp, label: string, click: boolean): Promise<boolean> =>
-  t.app.evaluate(
-    ({ Menu }, [wanted, press]) => {
-      const items = Menu.getApplicationMenu()!.items.flatMap((menu) => menu.submenu?.items ?? [])
-      const item = items.find((one) => one.label === wanted)!
-      if (press) item.click()
-      return item.checked
-    },
-    [label, click] as const
-  )
-
 const question = (t: TestApp): Locator =>
   t.page.getByRole('region', { name: 'Check for updates automatically?' })
 const pill = (t: TestApp, name: string): Locator => t.page.getByRole('button', { name })
 
 async function makeReady(t: TestApp): Promise<void> {
-  await inMenu(t, 'Check for Updates…', true)
+  await pressInMenu(t, 'Check for Updates…')
   await emit(t, 'update-available', { version: '9.9.9' })
   await pill(t, 'Update available').click()
   await t.page.getByRole('dialog').getByRole('button', { name: 'Download' }).click()
@@ -102,11 +91,15 @@ test('nothing is checked before the answer, and Yes checks and is kept', async (
   const t = await launchUpdatable()
   await expect(question(t)).toBeVisible()
   expect((await calls(t)).checks).toBe(0)
-  expect(await inMenu(t, 'Check for Updates Automatically', false)).toBe(false)
+  const settings = await openSettings(t)
+  await settings.getByRole('tab', { name: 'Updates' }).click()
+  const automatic = settings.getByRole('switch', { name: /^Check for updates automatically/ })
+  await expect(automatic).not.toBeChecked()
   await question(t).getByRole('button', { name: 'Yes' }).click()
   await expect(question(t)).toHaveCount(0)
   await expect.poll(async () => (await calls(t)).checks).toBe(1)
-  expect(await inMenu(t, 'Check for Updates Automatically', false)).toBe(true)
+  await expect(automatic).toBeChecked()
+  await settings.close()
 
   // The start screen offers a version in a card, and Later puts it off.
   await emit(t, 'update-available', { version: '9.9.9' })
@@ -118,7 +111,7 @@ test('nothing is checked before the answer, and Yes checks and is kept', async (
   await offer.getByRole('button', { name: 'Later' }).click()
   await expect(offer).toHaveCount(0)
   // Asking for it by hand brings it back.
-  await inMenu(t, 'Check for Updates…', true)
+  await pressInMenu(t, 'Check for Updates…')
   await expect(offer).toBeVisible()
   expect((await calls(t)).downloads).toBe(0)
   await t.page.reload()
@@ -127,12 +120,14 @@ test('nothing is checked before the answer, and Yes checks and is kept', async (
   await t.close()
 })
 
-test('No is kept, and the menu can turn it on', async () => {
+test('No is kept, and Settings can turn it on', async () => {
   const t = await launchUpdatable()
   await question(t).getByRole('button', { name: 'No' }).click()
   await expect(question(t)).toHaveCount(0)
   expect((await calls(t)).checks).toBe(0)
-  await inMenu(t, 'Check for Updates Automatically', true)
+  const settings = await openSettings(t)
+  await settings.getByRole('tab', { name: 'Updates' }).click()
+  await settings.getByRole('switch', { name: /^Check for updates automatically/ }).click()
   await expect.poll(async () => (await calls(t)).checks).toBe(1)
   // A check that fails by itself says nothing.
   await emit(t, 'error', new Error('offline'))
@@ -140,11 +135,45 @@ test('No is kept, and the menu can turn it on', async () => {
   await t.close()
 })
 
+test('Settings checks when asked, says how it went, and downloads', async () => {
+  const t = await launchUpdatable()
+  await question(t).getByRole('button', { name: 'No' }).click()
+  const settings = await openSettings(t)
+  await settings.getByRole('tab', { name: 'Updates' }).click()
+  const status = settings.getByRole('status')
+  const check = settings.getByRole('button', { name: 'Check now' })
+  await expect(status).toHaveText('Not checked since Untai opened.')
+  await check.click()
+  await expect(status).toHaveText('Checking…')
+  await expect(check).toBeDisabled()
+  await emit(t, 'update-not-available', {})
+  await expect(status).toHaveText(/^Up to date\. Last checked .+\.$/)
+  await check.click()
+  await emit(t, 'error', new Error('offline\n    at a stack trace'))
+  await expect(status).toHaveText('Couldn’t check for updates: offline')
+  await check.focus()
+  await settings.keyboard.press('Enter')
+  await emit(t, 'update-available', { version: '9.9.9' })
+  await expect(status).toHaveText('9.9.9 is available.')
+  // The button pressed is still the one with the focus.
+  await expect(settings.getByRole('button', { name: 'Download' })).toBeFocused()
+  await settings.keyboard.press('Enter')
+  await expect.poll(async () => (await calls(t)).downloads).toBe(1)
+  await emit(t, 'download-progress', { percent: 40.2 })
+  await expect(status).toHaveText('Downloading 9.9.9…')
+  await expect(settings.getByText('Downloading 9.9.9… 40%')).toBeVisible()
+  await emit(t, 'update-downloaded', { version: '9.9.9' })
+  await expect(status).toHaveText('9.9.9 is ready, and installs when you quit Untai.')
+  // The main window has it as well, with the way to restart.
+  await expect(pill(t, 'Update ready')).toBeVisible()
+  await t.close()
+})
+
 test('in a project it is a pill, which downloads, says how far, and warns about unsaved text', async () => {
   const t = await launchUpdatable()
   const { page } = t
   await chooseFolder(t, ledger.path)
-  await inMenu(t, 'Check for Updates…', true)
+  await pressInMenu(t, 'Check for Updates…')
   await emit(t, 'update-available', { version: '9.9.9' })
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await pill(t, 'Update available').click()
