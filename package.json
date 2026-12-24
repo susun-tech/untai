@@ -29,7 +29,8 @@
     "postinstall": "install-electron",
     "build:unpack": "pnpm run build && electron-builder --dir",
     "build:mac": "pnpm run build && electron-builder --mac --publish never",
-    "release:mac": "node scripts/release-mac.mts"
+    "release:mac": "node scripts/release-mac.mts",
+    "release:try": "playwright test -c playwright.release.config.ts"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",

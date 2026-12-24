@@ -5,6 +5,7 @@
     "vitest.config.*",
     "playwright.config.*",
     "playwright.screenshots.config.*",
+    "playwright.release.config.*",
     "e2e/**/*",
     "docs/**/*",
     "scripts/**/*",

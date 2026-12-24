@@ -112,7 +112,7 @@ pnpm test:e2e      # builds, then drives the app against scratch beads projects,
                    # sight; add --headed to see them
 pnpm screenshots   # retakes this page's pictures
 pnpm build:mac     # a .dmg in dist/, not notarized
-pnpm release:mac   # a release's .dmg: signed, notarized and checked
+pnpm release:mac   # a release's .dmg: signed, notarized, checked and tried
 ```
 
 Untai is built with Electron, React, TypeScript and Vite (electron-vite). [`CLAUDE.md`](CLAUDE.md) describes how it is put together.

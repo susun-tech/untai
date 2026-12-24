@@ -1,5 +1,5 @@
 // Builds a release's files on a Mac, for Apple silicon: a disk image, and the zip the app's updater
-// installs from, signed, notarized and checked, with their checksums. It uploads nothing.
+// installs from, signed, notarized, checked and tried, with their checksums. It uploads nothing.
 // CLAUDE.md has the steps of a release.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -41,6 +41,8 @@ run('xcrun', 'stapler', 'validate', app)
 const primary = ['--context', 'context:primary-signature']
 run('spctl', '--assess', '--type', 'open', ...primary, '-v', `${OUT}/${image}`)
 run('xcrun', 'stapler', 'validate', `${OUT}/${image}`)
+// Starts the app and uses it, out of sight.
+run('pnpm', 'release:try')
 
 const sums = files.map((file) => {
   const hash = createHash('sha256').update(readFileSync(`${OUT}/${file}`))

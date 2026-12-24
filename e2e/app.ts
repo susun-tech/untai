@@ -6,7 +6,14 @@ import { _electron as electron, test, type ElectronApplication, type Page } from
 import type { Bead, BeadDetail } from '@shared/types'
 
 const ROOT = resolve(__dirname, '..')
-const BACKGROUND = join(__dirname, 'background.cjs')
+export const BACKGROUND = join(__dirname, 'background.cjs')
+export const SWITCHES = [
+  '--use-mock-keychain',
+  // A window behind others gets no animation frames, which a drag needs.
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+  '--disable-background-timer-throttling'
+]
 
 // A beads project of its own in a scratch folder: tests never touch a real one.
 export class Ledger {
@@ -51,16 +58,7 @@ export async function launch(
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
   const background = test.info().project.use.headless !== false
   const app = await electron.launch({
-    args: [
-      ...(background ? ['-r', BACKGROUND] : []),
-      ROOT,
-      `--user-data-dir=${dir}`,
-      '--use-mock-keychain',
-      // A window behind others gets no animation frames, which a drag needs.
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-      '--disable-background-timer-throttling'
-    ],
+    args: [...(background ? ['-r', BACKGROUND] : []), ROOT, `--user-data-dir=${dir}`, ...SWITCHES],
     cwd: ROOT,
     env: { ...(process.env as Record<string, string>), ...env }
   })
