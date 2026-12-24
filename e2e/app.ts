@@ -2,10 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Bead, BeadDetail } from '@shared/types'
 
 const ROOT = resolve(__dirname, '..')
+const BACKGROUND = join(__dirname, 'background.cjs')
 
 // A beads project of its own in a scratch folder: tests never touch a real one.
 export class Ledger {
@@ -40,10 +41,13 @@ export interface TestApp {
   close: () => Promise<void>
 }
 
+// The windows are kept out of sight (background.cjs) unless Playwright was given --headed.
 export async function launch(env: Record<string, string> = {}): Promise<TestApp> {
   const dir = mkdtempSync(join(tmpdir(), 'untai-user-'))
+  const background = test.info().project.use.headless !== false
   const app = await electron.launch({
     args: [
+      ...(background ? ['-r', BACKGROUND] : []),
       ROOT,
       `--user-data-dir=${dir}`,
       '--use-mock-keychain',

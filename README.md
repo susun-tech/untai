@@ -107,7 +107,8 @@ pnpm dev           # the app, with hot reload
 pnpm typecheck
 pnpm lint
 pnpm test          # unit tests
-pnpm test:e2e      # builds, then drives the app against scratch beads projects
+pnpm test:e2e      # builds, then drives the app against scratch beads projects, with its windows out of
+                   # sight; add --headed to see them
 pnpm screenshots   # retakes this page's pictures
 pnpm build:mac     # a .dmg in dist/, not notarized
 pnpm release:mac   # a release's .dmg: signed, notarized and checked
