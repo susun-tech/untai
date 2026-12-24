@@ -56,6 +56,9 @@ const statusRank = (status: string): number => {
   return at === -1 ? COLUMNS.length - 1 : at
 }
 
+const inOrder = (statuses: Iterable<string>): string[] =>
+  [...statuses].sort((a, b) => statusRank(a) - statusRank(b) || a.localeCompare(b))
+
 // Ties keep the order they came in: priority, then title. An epic with nothing in it has no
 // completion, so it goes last either way.
 export function sortEpics(epics: Epic[], { by, descending }: EpicSort): Epic[] {
@@ -119,6 +122,10 @@ export function openBlockers(bead: Bead, byId: Map<string, Bead>): Bead[] {
     .filter((b): b is Bead => b !== undefined && b.status !== CLOSED)
 }
 
+// Its status is usually still open: bd's own blocked is one somebody sets by hand.
+export const isWaiting = (bead: Bead, byId: Map<string, Bead>): boolean =>
+  bead.status !== CLOSED && openBlockers(bead, byId).length > 0
+
 // Every word typed must be somewhere in the bead's id, title, labels or assignee.
 export const matches = (bead: Bead, query: string): boolean =>
   matchesText([bead.id, bead.title, bead.assignee ?? '', ...(bead.labels ?? [])].join(' '), query)
@@ -147,9 +154,15 @@ export function isDueSoon({ due_at, status }: Bead, now = new Date()): boolean {
 
 export const FILTER_FIELDS = ['priority', 'type', 'assignee', 'label'] as const
 export type FilterField = (typeof FILTER_FIELDS)[number]
-export type Filters = Record<FilterField, string[]> & { overdue: boolean }
+export type Filters = Record<FilterField, string[]> & {
+  status: string[]
+  waiting: boolean
+  overdue: boolean
+}
 
 export const NO_FILTERS: Filters = {
+  status: [],
+  waiting: false,
   priority: [],
   type: [],
   label: [],
@@ -168,7 +181,9 @@ function valuesOf(bead: Bead, field: FilterField): string[] {
 }
 
 // Any of the values chosen for a field will do, and every field with some must agree.
-export function passes(bead: Bead, filters: Filters): boolean {
+export function passes(bead: Bead, filters: Filters, byId: Map<string, Bead>): boolean {
+  if (filters.status.length > 0 && !filters.status.includes(bead.status)) return false
+  if (filters.waiting && !isWaiting(bead, byId)) return false
   if (filters.overdue && !isOverdue(bead)) return false
   return FILTER_FIELDS.every(
     (field) =>
@@ -178,7 +193,10 @@ export function passes(bead: Bead, filters: Filters): boolean {
 }
 
 export const isFiltering = (filters: Filters): boolean =>
-  filters.overdue || FILTER_FIELDS.some((field) => filters[field].length > 0)
+  filters.overdue ||
+  filters.waiting ||
+  filters.status.length > 0 ||
+  FILTER_FIELDS.some((field) => filters[field].length > 0)
 
 export interface Choice {
   value: string
@@ -197,6 +215,13 @@ export function choicesOf(beads: Bead[], field: FilterField, chosen: string[]): 
       (a, b) =>
         Number(a.value === NONE) - Number(b.value === NONE) || a.value.localeCompare(b.value)
     )
+}
+
+// The statuses some beads have, in the board's order. One already chosen stays here too.
+export function statusesIn(beads: Bead[], chosen: string[]): Choice[] {
+  const counts = new Map(chosen.map((value) => [value, 0]))
+  for (const { status } of beads) counts.set(status, (counts.get(status) ?? 0) + 1)
+  return inOrder(counts.keys()).map((value) => ({ value, count: counts.get(value) ?? 0 }))
 }
 
 // Everyone with a bead or who wrote one, and how many they have.
@@ -306,12 +331,16 @@ const BEAD_ORDER: Record<BeadSort, (a: Bead, b: Bead) => number> = {
   'assignee-z': byPerson('assignee', true)
 }
 
-// Sorted by priority, closed beads still go by when they closed: theirs says little by then.
-export function columnsOf(beads: Bead[], sort: BeadSort = 'priority'): Column[] {
+// `chosen` are the statuses filtered by, which are then the only columns, empty or not. Sorted by
+// priority, closed beads still go by when they closed: theirs says little by then.
+export function columnsOf(
+  beads: Bead[],
+  sort: BeadSort = 'priority',
+  chosen: string[] = []
+): Column[] {
   const groups = Map.groupBy(beads, (bead) => bead.status)
-  const others = [...groups.keys()].filter((status) => !COLUMNS.includes(status)).sort()
-  const statuses = [...COLUMNS.slice(0, -1), ...others, CLOSED]
-  return statuses.map((status) => ({
+  const statuses = chosen.length > 0 ? chosen : new Set([...COLUMNS, ...groups.keys()])
+  return inOrder(statuses).map((status) => ({
     status,
     beads: (groups.get(status) ?? []).sort(
       status === CLOSED && sort === 'priority' ? byClosing : BEAD_ORDER[sort]

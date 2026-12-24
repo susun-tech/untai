@@ -16,6 +16,7 @@ import {
   peopleIn,
   percentOf,
   sortEpics,
+  statusesIn,
   treeOf,
   type Epic,
   type BeadSort,
@@ -172,6 +173,14 @@ describe('columnsOf', () => {
     ])
   })
 
+  it('has only the statuses chosen, empty or not', () => {
+    const some = [bead('a', { status: 'closed' })]
+    expect(columnsOf(some, 'priority', ['closed', 'deferred']).map((c) => c.status)).toEqual([
+      'deferred',
+      'closed'
+    ])
+  })
+
   it('sorts by priority, and closed beads by when they closed', () => {
     const [open, , , closed] = columnsOf([
       bead('low', { priority: 3 }),
@@ -228,7 +237,7 @@ describe('filters', () => {
     bead('c', { priority: 1, issue_type: 'bug' })
   ]
   const left = (filters: Partial<Filters>): string[] =>
-    ids(some.filter((b) => passes(b, { ...NO_FILTERS, ...filters })))
+    ids(some.filter((b) => passes(b, { ...NO_FILTERS, ...filters }, new Map())))
 
   it('take any value of a field, and need every field', () => {
     expect(left({})).toEqual(['a', 'b', 'c'])
@@ -236,6 +245,33 @@ describe('filters', () => {
     expect(left({ priority: ['1'], label: ['api', 'web'] })).toEqual(['b'])
     expect(left({ label: [''] })).toEqual(['c'])
     expect(left({ assignee: [''], type: ['bug'] })).toEqual(['c'])
+  })
+
+  it('find what waits on another bead, whatever its status, until it is closed', () => {
+    const waits = { dependencies: [{ issue_id: '', depends_on_id: 'first', type: 'blocks' }] }
+    const all = [
+      bead('first'),
+      bead('open', waits),
+      bead('begun', { ...waits, status: 'in_progress' }),
+      bead('closed', { ...waits, status: 'closed' }),
+      bead('blocked', { status: 'blocked' })
+    ]
+    const { byId } = indexBeads(all)
+    const left = (filters: Partial<Filters>): string[] =>
+      ids(all.filter((b) => passes(b, { ...NO_FILTERS, ...filters }, byId)))
+    expect(left({ waiting: true })).toEqual(['open', 'begun'])
+    expect(left({ status: ['open', 'blocked'] })).toEqual(['first', 'open', 'blocked'])
+    expect(left({ status: ['open', 'blocked'], waiting: true })).toEqual(['open'])
+  })
+
+  it('offer the statuses in use, in the board’s order, with what is chosen kept', () => {
+    const all = ['closed', 'review', 'open', 'open'].map((status, i) => bead(`${i}`, { status }))
+    expect(statusesIn(all, ['blocked'])).toEqual([
+      { value: 'open', count: 2 },
+      { value: 'blocked', count: 0 },
+      { value: 'review', count: 1 },
+      { value: 'closed', count: 1 }
+    ])
   })
 
   it('offer what the beads have, with nothing last and what is chosen kept', () => {

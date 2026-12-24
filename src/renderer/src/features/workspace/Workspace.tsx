@@ -128,10 +128,13 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   // The board and the list leave the top-level epics to All epics, unless they are asked for.
   const listed = layout === 'hierarchy' || filters.type.includes('epic') ? withEpics : inView
   const shown = useMemo(
-    () => listed.filter((bead) => matches(bead, search) && passes(bead, filters)),
-    [listed, search, filters]
+    () => listed.filter((bead) => matches(bead, search) && passes(bead, filters, index.byId)),
+    [listed, search, filters, index]
   )
-  const columns = useMemo(() => columnsOf(shown, sort), [shown, sort])
+  const columns = useMemo(
+    () => columnsOf(shown, sort, filters.status),
+    [shown, sort, filters.status]
+  )
   const viewed = view.kind === 'epic' ? view.id : null
   const tree = useMemo(
     () => (layout === 'hierarchy' ? treeOf(shown, index, viewed, sort) : []),
@@ -252,7 +255,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           </div>
 
           {loaded && ofBeads && (
-            <Toolbar beads={listed} withEpics={withEpics} shown={shown.length} />
+            <Toolbar beads={listed} withEpics={withEpics} index={index} shown={shown.length} />
           )}
 
           {error && (

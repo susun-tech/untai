@@ -98,6 +98,10 @@ test('the Epic filter finds every epic, in each layout', async () => {
   await expect(cards.filter({ hasText: 'Half one' })).toBeVisible()
   await expect(cards.filter({ hasText: 'Empty' })).toHaveCount(0)
   await main.getByRole('button', { name: 'Filter', exact: true }).click()
+  await page
+    .getByRole('group', { name: 'Kind of filter' })
+    .getByRole('button', { name: 'Type' })
+    .click()
   await expect(epic).toHaveText(/4$/)
   await epic.click()
   await expect(epic).toHaveText(/4$/)
