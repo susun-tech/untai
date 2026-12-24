@@ -261,12 +261,37 @@ const byPriority = (a: Bead, b: Bead): number =>
 const byClosing = (a: Bead, b: Bead): number =>
   (b.closed_at ?? b.updated_at).localeCompare(a.closed_at ?? a.updated_at)
 
-export const BEAD_SORTS = ['priority', 'updated', 'newest', 'oldest', 'due', 'title'] as const
+export const BEAD_SORTS = [
+  'priority',
+  'updated',
+  'stalest',
+  'newest',
+  'oldest',
+  'due',
+  'title',
+  'author',
+  'author-z',
+  'assignee',
+  'assignee-z'
+] as const
 export type BeadSort = (typeof BEAD_SORTS)[number]
+
+// The beads with nobody come after every one with, whichever way the names go.
+const byPerson =
+  (field: 'created_by' | 'assignee', backwards = false) =>
+  (a: Bead, b: Bead): number => {
+    const [first, second] = backwards ? [b, a] : [a, b]
+    return (
+      Number(!a[field]) - Number(!b[field]) ||
+      (first[field] ?? '').localeCompare(second[field] ?? '') ||
+      byPriority(a, b)
+    )
+  }
 
 const BEAD_ORDER: Record<BeadSort, (a: Bead, b: Bead) => number> = {
   priority: byPriority,
   updated: (a, b) => b.updated_at.localeCompare(a.updated_at),
+  stalest: (a, b) => a.updated_at.localeCompare(b.updated_at),
   newest: (a, b) => b.created_at.localeCompare(a.created_at),
   oldest: (a, b) => a.created_at.localeCompare(b.created_at),
   // The ones without a date come after every one with.
@@ -274,7 +299,11 @@ const BEAD_ORDER: Record<BeadSort, (a: Bead, b: Bead) => number> = {
     Number(!a.due_at) - Number(!b.due_at) ||
     (a.due_at ?? '').localeCompare(b.due_at ?? '') ||
     byPriority(a, b),
-  title: (a, b) => a.title.localeCompare(b.title)
+  title: (a, b) => a.title.localeCompare(b.title),
+  author: byPerson('created_by'),
+  'author-z': byPerson('created_by', true),
+  assignee: byPerson('assignee'),
+  'assignee-z': byPerson('assignee', true)
 }
 
 // Sorted by priority, closed beads still go by when they closed: theirs says little by then.

@@ -58,10 +58,15 @@ const FIELDS: Record<FilterField, { label: string; icon: LucideIcon }> = {
 const SORTS: Record<BeadSort, string> = {
   priority: 'Priority',
   updated: 'Recently updated',
+  stalest: 'Least recently updated',
   newest: 'Newest',
   oldest: 'Oldest',
   due: 'Due date',
-  title: 'Title'
+  title: 'Title',
+  author: 'Author, A to Z',
+  'author-z': 'Author, Z to A',
+  assignee: 'Assignee, A to Z',
+  'assignee-z': 'Assignee, Z to A'
 }
 
 function nameOf(field: FilterField, value: string): string {

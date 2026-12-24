@@ -21,7 +21,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 
 ## How it stays current
 
-bd touches `.beads/last-touched` on each write and never on a read, so `watch.ts` watches that file. The database's own files change on reads too. A `bd dolt pull` isn't seen by the watcher; the window reloads when it gets the focus.
+bd touches `.beads/last-touched` on each write and never on a read, so `watch.ts` watches that file. The database's own files change on reads too. A `bd dolt pull` or `bd import` isn't seen by the watcher; the window reloads when it gets the focus.
 
 A change shows at once, then everything is read back. `epoch` in the store drops a read that started before a write.
 

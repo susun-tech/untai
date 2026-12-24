@@ -1,7 +1,7 @@
 {
   "name": "untai",
   "productName": "Untai",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "A desktop board for beads (bd) issue databases",
   "main": "./out/main/index.js",

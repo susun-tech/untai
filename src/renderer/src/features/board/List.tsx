@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import { agoLabel, dateLabel, statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
+import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Facts, ShortId, StatusMenu } from './Card'
-import { openBlockers, type Column, type Index } from './model'
+import { openBlockers, type BeadSort, type Column, type Index } from './model'
 
 const PAGE = 100
 
@@ -15,9 +17,64 @@ const ASSIGNEE = `${PERSON} @max-2xl:hidden`
 const UPDATED =
   'w-28 shrink-0 truncate pl-3 text-right text-[12px] text-muted tabular-nums @max-xl:hidden'
 
+// What a heading sorts by when chosen, then when chosen again.
+const HEADINGS: {
+  label: string
+  sorts: { sort: BeadSort; says: string; icon: typeof ArrowUpIcon }[]
+  className: string
+}[] = [
+  {
+    label: 'Author',
+    sorts: [
+      { sort: 'author', says: 'A to Z', icon: ArrowUpIcon },
+      { sort: 'author-z', says: 'Z to A', icon: ArrowDownIcon }
+    ],
+    className: AUTHOR
+  },
+  {
+    label: 'Assignee',
+    sorts: [
+      { sort: 'assignee', says: 'A to Z', icon: ArrowUpIcon },
+      { sort: 'assignee-z', says: 'Z to A', icon: ArrowDownIcon }
+    ],
+    className: ASSIGNEE
+  },
+  {
+    label: 'Updated',
+    sorts: [
+      { sort: 'updated', says: 'newest first', icon: ArrowDownIcon },
+      { sort: 'stalest', says: 'oldest first', icon: ArrowUpIcon }
+    ],
+    // The arrow goes before the word, which stays above the ends of the dates.
+    className: cn(UPDATED, 'flex-row-reverse')
+  }
+]
+
 export function List({ columns, index }: { columns: Column[]; index: Index }): React.JSX.Element {
+  const list = useRef<HTMLDivElement>(null)
+  const inView = useRef<Element>(undefined)
+  const sort = useSorting((s) => s.beads)
+
+  // Sorting goes back to the start of the group in view. Which one that is gets read before the
+  // rows move, because the browser scrolls after a row that does.
+  useEffect(
+    () =>
+      useSorting.subscribe((now, before) => {
+        if (now.beads === before.beads || !list.current) return
+        const { top } = list.current.getBoundingClientRect()
+        inView.current = [...list.current.children].find(
+          (group) => group.getBoundingClientRect().bottom > top
+        )
+      }),
+    []
+  )
+  useLayoutEffect(() => {
+    inView.current?.scrollIntoView()
+    inView.current = undefined
+  }, [sort])
+
   return (
-    <div className="@container min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+    <div ref={list} className="@container min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       {columns
         .filter((column) => column.beads.length > 0)
         .map((column) => (
@@ -40,9 +97,9 @@ function Group({ column, index }: { column: Column; index: Index }): React.JSX.E
           {statusLabel(status)}
           <span className="font-normal text-muted tabular-nums">{beads.length}</span>
         </h2>
-        <span className={AUTHOR}>Author</span>
-        <span className={ASSIGNEE}>Assignee</span>
-        <span className={UPDATED}>Updated</span>
+        {HEADINGS.map((heading) => (
+          <Heading key={heading.label} {...heading} />
+        ))}
       </div>
       {beads.slice(0, count).map((bead) => (
         <StatusMenu key={bead.id} bead={bead}>
@@ -85,5 +142,27 @@ function Group({ column, index }: { column: Column; index: Index }): React.JSX.E
         </button>
       )}
     </section>
+  )
+}
+
+function Heading({ label, sorts, className }: (typeof HEADINGS)[number]): React.JSX.Element {
+  const sort = useSorting((s) => s.beads)
+  const setSort = useSorting((s) => s.setBeadSort)
+  const current = sorts.find((s) => s.sort === sort)
+  const next = sorts.find((s) => s !== current)!
+  return (
+    <button
+      type="button"
+      aria-label={current && `${label}, sorted ${current.says}`}
+      onClick={() => setSort(next.sort)}
+      className={cn(
+        className,
+        'focus-ring flex h-full cursor-pointer items-center gap-1 rounded-[6px] ring-within hover:text-ink',
+        current && 'text-ink'
+      )}
+    >
+      {label}
+      {current && <current.icon aria-hidden className="size-3.5 shrink-0" />}
+    </button>
   )
 }

@@ -1,4 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Ledger, chooseFolder, launch, type TestApp } from './app'
 
 let t: TestApp
@@ -95,4 +97,71 @@ test('the list says who wrote a bead, who has it and when it changed', async () 
   await expect(row.getByText(author, { exact: true })).toBeVisible()
   await expect(row.getByText('Dewi', { exact: true })).toBeVisible()
   await expect(row).toContainText(/minute|min/)
+})
+
+test('the headings of the list sort it, in step with the Sort button', async () => {
+  const { page } = t
+  const heading = (name: RegExp): Locator =>
+    page.getByRole('region', { name: 'Open' }).getByRole('button', { name })
+  const sortedBy = (name: string): Locator => page.getByRole('button', { name: `Sort: ${name}` })
+
+  // A bead nobody has stays below the ones somebody has, both ways.
+  await heading(/^Assignee$/).click()
+  await expect(cards()).toHaveText([/Add a logo/, /Zero totals/, /Yearly plan/])
+  await expect(sortedBy('Assignee, A to Z')).toBeVisible()
+  await heading(/^Assignee, sorted A to Z$/).click()
+  await expect(cards()).toHaveText([/Add a logo/, /Zero totals/, /Yearly plan/])
+  await expect(sortedBy('Assignee, Z to A')).toBeVisible()
+
+  const yearly = cards().filter({ hasText: 'Yearly plan' })
+  ledger.bd('update', (await yearly.getAttribute('data-bead'))!, '--title=Yearly plan, again')
+  await expect(cards().filter({ hasText: 'again' })).toHaveCount(1)
+  await heading(/^Updated$/).click()
+  await expect(cards().first()).toContainText('Yearly plan')
+  await expect(sortedBy('Recently updated')).toBeVisible()
+  await expect(heading(/^Assignee$/)).toBeVisible()
+  await heading(/^Updated, sorted newest first$/).click()
+  await expect(cards().last()).toContainText('Yearly plan')
+  await expect(sortedBy('Least recently updated')).toBeVisible()
+
+  // The button's own menu moves the headings.
+  await sortedBy('Least recently updated').click()
+  await page.getByRole('menuitemradio', { name: 'Author, Z to A' }).click()
+  await expect(heading(/^Author, sorted Z to A$/)).toBeVisible()
+  await expect(heading(/^Updated$/)).toBeVisible()
+})
+
+test('sorting a list scrolled down goes back to the start of the group in view', async () => {
+  const { page } = t
+  const rows = Array.from({ length: 160 }, (_, i) => ({
+    id: `ldg-row${i}`,
+    title: `Row ${(i * 37) % 160}`,
+    status: i % 2 ? 'open' : 'in_progress',
+    priority: i % 5,
+    issue_type: 'task'
+  }))
+  const file = join(ledger.path, 'rows.jsonl')
+  writeFileSync(file, rows.map((row) => JSON.stringify(row)).join('\n'))
+  // An import isn't seen by itself.
+  ledger.bd('import', file)
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  const started = page.getByRole('region', { name: 'In progress' })
+  await expect(started.locator('[data-bead]')).toHaveCount(80)
+
+  const fromTop = (): Promise<number> =>
+    started.evaluate((group) =>
+      Math.round(
+        group.getBoundingClientRect().top - group.parentElement!.getBoundingClientRect().top
+      )
+    )
+  for (const name of ['Title', 'Priority', 'Assignee, A to Z', 'Oldest']) {
+    await started.evaluate((group) => {
+      group.scrollIntoView()
+      group.parentElement!.scrollTop += 1500
+    })
+    expect(await fromTop()).toBeLessThan(-1000)
+    await page.getByRole('button', { name: /^Sort: / }).click()
+    await page.getByRole('menuitemradio', { name, exact: true }).click()
+    await expect.poll(fromTop).toBe(0)
+  }
 })

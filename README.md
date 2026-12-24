@@ -22,7 +22,7 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 
 - Drag a card to another column to change its status, or move it with **Shift** and an arrow key.
 - The same beads as a list, with who wrote each one, who has it and when it changed, or as a tree of what is inside what.
-- Filter by priority, type, label, assignee or what is overdue, and sort by priority, date or title.
+- Filter by priority, type, label, assignee or what is overdue, and sort by priority, date, title, author or assignee. In the list, the column headings sort too.
 - **Mine** is what is assigned to you, by the name bd uses for you or one you pick. **Due soon** is what is late or due within a week.
 - **⌘K** finds any bead, and **C** writes a new one.
 - Every change can be undone, from its notice or with **⌘Z**.

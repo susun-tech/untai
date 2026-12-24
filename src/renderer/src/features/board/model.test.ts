@@ -18,6 +18,7 @@ import {
   sortEpics,
   treeOf,
   type Epic,
+  type BeadSort,
   type EpicSort,
   type Filters,
   type TreeNode
@@ -288,6 +289,18 @@ describe('sorting beads', () => {
     expect(ids(columnsOf(some, 'newest')[0].beads)[0]).toBe('a')
     const tree = treeOf(some, indexBeads(some), null, 'due')
     expect(tree.map((node) => node.bead.id)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('orders by person either way, with nobody last and ties by priority', () => {
+    const owned = [
+      bead('none', { priority: 0 }),
+      bead('dewi', { priority: 1, assignee: 'Dewi' }),
+      bead('adi-low', { priority: 3, assignee: 'Adi' }),
+      bead('adi-high', { priority: 2, assignee: 'Adi' })
+    ]
+    const by = (sort: BeadSort): string[] => ids(columnsOf(owned, sort)[0].beads)
+    expect(by('assignee')).toEqual(['adi-high', 'adi-low', 'dewi', 'none'])
+    expect(by('assignee-z')).toEqual(['dewi', 'adi-high', 'adi-low', 'none'])
   })
 })
 
