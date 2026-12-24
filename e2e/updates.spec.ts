@@ -13,7 +13,7 @@ interface FakeUpdater {
   emit: (event: string, value: unknown) => void
 }
 type Calls = Record<'checks' | 'downloads' | 'installs', number>
-type Globals = typeof globalThis & { updater: FakeUpdater; calls: Calls }
+type Globals = typeof globalThis & { updater: FakeUpdater; calls: Calls; answers: string[] }
 
 let ledger: Ledger
 let bead: string
@@ -166,6 +166,50 @@ test('Settings checks when asked, says how it went, and downloads', async () => 
   await expect(status).toHaveText('9.9.9 is ready, and installs when you quit Untai.')
   // The main window has it as well, with the way to restart.
   await expect(pill(t, 'Update ready')).toBeVisible()
+  await t.close()
+})
+
+test('with only Settings open, Check for Updates… answers in the main window, not behind it', async () => {
+  test.skip(process.platform !== 'darwin', 'Elsewhere, Settings closes with the main window.')
+  const t = await launchUpdatable()
+  await question(t).getByRole('button', { name: 'No' }).click()
+  const settings = await openSettings(t)
+  await expect(settings.getByRole('heading', { name: 'Appearance' })).toBeVisible()
+  await t.app.evaluate(({ BrowserWindow, dialog }) => {
+    const nameOf = (window: Electron.BrowserWindow): string =>
+      window.webContents.getURL().endsWith('#settings') ? 'Settings' : 'the main window'
+    // The one in front, which a window out of sight never is.
+    const settings = BrowserWindow.getAllWindows().find((w) => nameOf(w) === 'Settings')!
+    BrowserWindow.getFocusedWindow = () => settings
+    const globals = globalThis as Globals
+    globals.answers = []
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const { message } = args.at(-1) as { message: string }
+      const on = args.length > 1 ? nameOf(args[0] as Electron.BrowserWindow) : 'nothing'
+      globals.answers.push(`${message}, on ${on}`)
+      return { response: 0 }
+    }) as typeof dialog.showMessageBox
+  })
+  const answers = (): Promise<string[]> => t.app.evaluate(() => (globalThis as Globals).answers)
+
+  // An answer that comes before the main window has opened stands on its own.
+  await t.page.close()
+  const opened = t.app.waitForEvent('window')
+  await t.app.evaluate(({ Menu }) => {
+    const items = Menu.getApplicationMenu()!.items.flatMap((menu) => menu.submenu?.items ?? [])
+    items.find((item) => item.label === 'Check for Updates…')!.click()
+    ;(globalThis as Globals).updater.emit('error', new Error('offline'))
+  })
+  await expect.poll(answers).toEqual(['Untai couldn’t check for updates, on nothing'])
+
+  // One that comes after is on it.
+  const main = await opened
+  await expect(main.getByRole('button', { name: 'Open folder…' })).toBeVisible()
+  await pressInMenu(t, 'Check for Updates…')
+  await emit(t, 'update-not-available', {})
+  await expect
+    .poll(async () => (await answers())[1])
+    .toBe('Untai is up to date, on the main window')
   await t.close()
 })
 
