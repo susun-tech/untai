@@ -123,6 +123,24 @@ const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: '
 
 export const shortDateLabel = (iso: string): string => SHORT_DATE.format(new Date(iso))
 
+const HOUR_OF = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' } as const
+const SHORT_HOUR = new Intl.DateTimeFormat(undefined, HOUR_OF)
+const FULL_HOUR = new Intl.DateTimeFormat(undefined, { ...HOUR_OF, year: 'numeric' })
+
+// The hours, days or weeks a chart covers. The year goes only when they are all in this one.
+export function momentsLabel(
+  unit: 'hour' | 'day' | 'week',
+  moments: { at: Date }[],
+  now = new Date()
+): string[] {
+  const thisYear = moments.every(({ at }) => at.getFullYear() === now.getFullYear())
+  const date = thisYear ? SHORT_DATE : DATE
+  const hour = thisYear ? SHORT_HOUR : FULL_HOUR
+  return moments.map(({ at }) =>
+    unit === 'hour' ? hour.format(at) : (unit === 'week' ? 'Week of ' : '') + date.format(at)
+  )
+}
+
 const AGO = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' })
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE

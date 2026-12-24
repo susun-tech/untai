@@ -1,5 +1,6 @@
-// UI SDK's Tabs, styled for Untai as a column of sections beside their panel (the Settings window's
-// sidebar): give `Tabs` `orientation="vertical"`, so the Up and Down arrows move between them.
+// UI SDK's Tabs, styled for Untai. They stand in a column beside their panel, as the Settings window's
+// do, and that needs `orientation="vertical"` on `Tabs` for the Up and Down arrows to move between
+// them. `flex-row` on the list puts them side by side instead.
 import {
   Tabs,
   TabsList as TabsListPart,
@@ -29,7 +30,7 @@ function TabsPanel({
   className,
   ...props
 }: ComponentProps<typeof TabsPanelPart>): React.JSX.Element {
-  return <TabsPanelPart className={cn('outline-none', className)} {...props} />
+  return <TabsPanelPart className={cn('focus-ring rounded-[6px]', className)} {...props} />
 }
 
 export { Tabs, TabsList, TabsPanel, TabsTab }

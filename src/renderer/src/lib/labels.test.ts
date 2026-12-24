@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest'
-import { TYPES, agoLabel, changeLabel, dateLabel, statusLabel, undoneLabel } from './labels'
+import {
+  TYPES,
+  agoLabel,
+  changeLabel,
+  dateLabel,
+  momentsLabel,
+  statusLabel,
+  undoneLabel
+} from './labels'
 
 it('names a status or a type bd has and Untai does not list', () => {
   expect(statusLabel('in_progress')).toBe('In progress')
@@ -37,4 +45,20 @@ it('says how long ago something was, then its date after a month', () => {
   expect(ago('2026-05-01T12:00:00Z')).toBe(dateLabel('2026-05-01T12:00:00Z'))
   // Another machine's clock can be ahead of this one.
   expect(ago('2026-06-30T12:05:00Z')).toBe(ago('2026-06-30T12:00:00Z'))
+})
+
+it('says the year of a chart’s moments unless they are all in this one', () => {
+  const now = new Date(2026, 11, 25)
+  const labels = (unit: 'hour' | 'day' | 'week', ...years: number[]): string[] =>
+    momentsLabel(
+      unit,
+      years.map((year) => ({ at: new Date(year, 3, 30, 15) })),
+      now
+    )
+  for (const unit of ['hour', 'day', 'week'] as const) {
+    expect(labels(unit, 2026)[0]).not.toContain('2026')
+    expect(labels(unit, 2025)[0]).toContain('2025')
+    expect(labels(unit, 2025, 2026)[1]).toContain('2026')
+  }
+  expect(labels('week', 2026)[0]).toMatch(/^Week of /)
 })

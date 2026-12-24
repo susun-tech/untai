@@ -51,7 +51,8 @@ const TITLES = {
 const CONTROLS = 'button, a, input, [role="treeitem"], aside, [role="alert"], [role="separator"]'
 
 const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && target.closest('input, textarea, select') !== null
+  target instanceof HTMLElement &&
+  target.closest('input:not([type="range"]), textarea, select') !== null
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
   const { beads, ready, loading, loaded, error, view, layout, query, filters, selected, expanded } =

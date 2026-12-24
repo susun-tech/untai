@@ -18,7 +18,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 
 - `src/main/`: `bd.ts` (running bd), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `updates.ts` and `updater.ts` (the app's updates), `windows.ts` (the main window and Settings, whose URL ends in `#settings`), `settings.ts` (what Settings changes, in userData), `menu.ts`, `ipc.ts`.
 - `src/shared/`: the types and the `window.api` contract that main, preload and renderer share.
-- `src/renderer/src/`: `store/workspace.ts` holds the open project; `features/board/model.ts` is the pure logic for views, columns and epics.
+- `src/renderer/src/`: `store/workspace.ts` holds the open project; `features/board/model.ts` is the pure logic for views, columns and epics, and `features/epics/progress.ts` for an epic's chart, which comes from the dates bd keeps on each bead.
 - `build/icon.icon`: the Mac app's icon in layers, with colours for macOS's dark and tinted styles. `build/icon.svg` and the two `icon.png` files draw the same logo flat, so change them together.
 
 ## How it stays current

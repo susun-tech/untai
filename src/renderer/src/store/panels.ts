@@ -12,7 +12,10 @@ export type PanelId = keyof typeof PANELS
 
 interface PanelsState {
   widths: Record<PanelId, number>
+  // Whether an open epic shows its progress.
+  progress: boolean
   setWidth: (id: PanelId, width: number) => void
+  setProgress: (progress: boolean) => void
 }
 
 // Kept in localStorage between launches.
@@ -20,18 +23,23 @@ export const usePanels = create<PanelsState>()(
   persist(
     (set) => ({
       widths: { sidebar: PANELS.sidebar.width, bead: PANELS.bead.width },
-      setWidth: (id, width) => set((s) => ({ widths: { ...s.widths, [id]: width } }))
+      progress: true,
+      setWidth: (id, width) => set((s) => ({ widths: { ...s.widths, [id]: width } })),
+      setProgress: (progress) => set({ progress })
     }),
     {
       name: 'untai-panels',
       merge: (saved, current) => {
-        const kept = (saved as { widths?: Record<string, unknown> } | undefined)?.widths
+        const { widths: kept, progress } = (saved ?? {}) as {
+          widths?: Record<string, unknown>
+          progress?: unknown
+        }
         const widths = { ...current.widths }
         for (const id of Object.keys(widths) as PanelId[]) {
           const width = kept?.[id]
           if (typeof width === 'number' && Number.isFinite(width)) widths[id] = width
         }
-        return { ...current, widths }
+        return { ...current, widths, progress: progress !== false }
       }
     }
   )

@@ -54,6 +54,7 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 </picture>
 
 - **All epics** shows how complete each one is, and sorts by it. The beads with no epic have a row of their own.
+- An open epic's **Progress** charts how many beads it had, and how many were started and closed. Point at the chart for an earlier day. Under it is how far along each assignee's and label's beads are.
 
 ### Memories
 

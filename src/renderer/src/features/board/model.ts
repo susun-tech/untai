@@ -72,7 +72,7 @@ export function sortEpics(epics: Epic[], { by, descending }: EpicSort): Epic[] {
 const isTopEpic = (bead: Bead, byId: Map<string, Bead>): boolean =>
   bead.issue_type === 'epic' && !(bead.parent && byId.has(bead.parent))
 
-function descendants(id: string, children: Map<string, Bead[]>): Bead[] {
+export function descendants(id: string, children: Map<string, Bead[]>): Bead[] {
   const found = new Map<string, Bead>()
   const waiting = [id]
   while (waiting.length) {
@@ -112,6 +112,19 @@ export function indexBeads(beads: Bead[]): Index {
     .sort((a, b) => a.bead.priority - b.bead.priority || a.bead.title.localeCompare(b.bead.title))
   const loose = beads.filter((bead) => !inEpics.has(bead) && !isTopEpic(bead, byId))
   return { byId, children, progress, epics, loose }
+}
+
+// The bead moved to a status, with the dates bd gives it. It drops the closing date of one that
+// reopens, and keeps the first start.
+export function withStatus(bead: Bead, status: string, now = new Date()): Bead {
+  const at = now.toISOString()
+  return {
+    ...bead,
+    status,
+    updated_at: at,
+    started_at: bead.started_at ?? (status === 'in_progress' ? at : undefined),
+    closed_at: status === CLOSED ? at : undefined
+  }
 }
 
 // The open beads that stop this one from starting.
@@ -173,7 +186,7 @@ export const NO_FILTERS: Filters = {
 // What a bead without a label or an assignee is filed under.
 export const NONE = ''
 
-function valuesOf(bead: Bead, field: FilterField): string[] {
+export function valuesOf(bead: Bead, field: FilterField): string[] {
   if (field === 'priority') return [String(bead.priority)]
   if (field === 'type') return [bead.issue_type]
   if (field === 'assignee') return [bead.assignee ?? NONE]

@@ -2,7 +2,7 @@ import type { Bead, BeadChange, LongText, NewBead, Project } from '@shared/types
 import { toast } from '@ui-sdk/react/toast'
 import { create } from 'zustand'
 import { changeLabel, undoneLabel } from '@renderer/lib/labels'
-import { NO_FILTERS, type Filters, type View } from '@renderer/features/board/model'
+import { NO_FILTERS, withStatus, type Filters, type View } from '@renderer/features/board/model'
 
 export type Layout = 'board' | 'list' | 'hierarchy'
 
@@ -118,6 +118,7 @@ function stillHolds(bead: Bead, to: BeadChange): boolean {
 
 function applied(bead: Bead, to: BeadChange): Bead {
   if (isLong(to)) return bead
+  if (to.field === 'status') return withStatus(bead, to.value)
   if (to.field !== 'label') return { ...bead, [to.field]: to.value }
   const others = (bead.labels ?? []).filter((label) => label !== to.value)
   return { ...bead, labels: to.on ? [...others, to.value].sort() : others }

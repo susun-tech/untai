@@ -18,6 +18,7 @@ import {
   sortEpics,
   statusesIn,
   treeOf,
+  withStatus,
   type Epic,
   type BeadSort,
   type EpicSort,
@@ -371,4 +372,17 @@ describe('treeOf', () => {
         .sort()
     ).toEqual(['a', 'b', 'c'])
   })
+})
+
+it('a bead moved to a status has the dates bd gives it', () => {
+  const now = new Date('2026-08-20T10:00:00Z')
+  const at = now.toISOString()
+  const begun = withStatus(bead('a'), 'in_progress', now)
+  expect(begun).toMatchObject({ status: 'in_progress', started_at: at, updated_at: at })
+
+  const later = new Date('2026-08-21T10:00:00Z')
+  const closed = withStatus(begun, 'closed', later)
+  expect(closed).toMatchObject({ started_at: at, closed_at: later.toISOString() })
+  expect(withStatus(closed, 'open', later).closed_at).toBeUndefined()
+  expect(withStatus(bead('b'), 'closed', later).started_at).toBeUndefined()
 })

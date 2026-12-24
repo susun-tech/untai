@@ -13,6 +13,8 @@
   --color-danger: var(--danger);
   --color-warm: var(--warm);
   --color-ok: var(--ok);
+  --color-chart-started: var(--chart-started);
+  --color-chart-closed: var(--chart-closed);
 }
 
 @theme {
@@ -37,6 +39,10 @@
     --danger: #b0123f;
     --warm: #7d5600;
     --ok: #2b7146;
+    /* An epic's chart. The accent and --warm are too alike for lines that touch, so in each theme
+       one of them is moved. */
+    --chart-started: #c08a00;
+    --chart-closed: var(--accent);
     /* The logo. */
     --bead: #263740;
     --bead-lit: #c0693f;
@@ -56,6 +62,8 @@
       --danger: #ff7a93;
       --warm: #e6c35c;
       --ok: #79c495;
+      --chart-started: var(--warm);
+      --chart-closed: #d2693a;
       --bead: #d3dbe0;
       --bead-lit: #e08a60;
       --cord: #7d909c;

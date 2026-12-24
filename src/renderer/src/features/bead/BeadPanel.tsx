@@ -1,6 +1,6 @@
 import type { Bead, BeadDetail } from '@shared/types'
 import { Maximize2Icon, Minimize2Icon, XIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PriorityMark, StatusMark } from '@renderer/components/marks'
 import { SidePanel } from '@renderer/components/SidePanel'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui-sdk/select'
-import { choicesOf, openBlockers, type Index } from '@renderer/features/board/model'
+import { choicesOf, descendants, openBlockers, type Index } from '@renderer/features/board/model'
+import { EpicProgress } from '@renderer/features/epics/EpicProgress'
 import {
   PRIORITIES,
   STATUSES,
@@ -72,6 +73,10 @@ export function BeadPanel({
       ...choicesOf([...index.byId.values()], 'type', []).map(({ value }) => value)
     ])
   ]
+  const inside = useMemo(
+    () => (bead.issue_type === 'epic' ? descendants(bead.id, index.children) : []),
+    [bead, index]
+  )
   const parent = bead.parent ? index.byId.get(bead.parent) : undefined
 
   return (
@@ -178,6 +183,7 @@ export function BeadPanel({
           </div>
           <LabelPicker bead={bead} />
           <Dates bead={bead} />
+          <EpicProgress beads={inside} />
 
           {error && (
             <p role="alert" className="mt-4 text-danger">
