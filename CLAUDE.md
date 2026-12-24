@@ -10,6 +10,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 - **No drag and drop library.** `src/renderer/src/lib/drag.ts` is our own; a drop target is any element with `data-drop`. Anything a drag does also needs a way without one (the card's menu, Shift and an arrow key).
 - **Run `pnpm test:e2e` before pushing a change to the app.** GitHub runs only the formatting, lint, type and unit checks.
 - **Never test against a real beads project.** End-to-end tests make their own (`Ledger` in `e2e/app.ts`).
+- **An end-to-end test starts the app with `launch()`** (`e2e/app.ts`), which keeps its windows out of sight (`e2e/background.cjs`). Started any other way, they appear on the user's screen. `pnpm test:e2e --headed` shows them.
 - State is never shown by colour alone.
 
 ## Layout
