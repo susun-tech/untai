@@ -41,8 +41,8 @@ export interface Api {
   settings: {
     get: () => Promise<Settings>
     setTheme: (theme: Theme) => Promise<void>
-    // Opens the Settings window on a section.
-    open: (section: SettingsSection) => Promise<void>
+    // Opens the Settings window, on a section or where it was.
+    open: (section?: SettingsSection) => Promise<void>
     // Calls back in the Settings window when it is asked for a section while open.
     onSection: (listener: (section: SettingsSection) => void) => () => void
   }

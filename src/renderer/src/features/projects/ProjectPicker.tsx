@@ -3,6 +3,7 @@ import { FolderOpenIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Logo } from '@renderer/components/Logo'
 import { Button, IconButton } from '@renderer/components/ui'
+import { SettingsButton } from '@renderer/features/settings/SettingsButton'
 import { UpdateBadge } from '@renderer/features/updates/UpdateBadge'
 import { UpdateCards } from '@renderer/features/updates/UpdateCards'
 import { dateLabel } from '@renderer/lib/labels'
@@ -95,6 +96,7 @@ export function ProjectPicker(): React.JSX.Element {
           </p>
         )}
       </main>
+      <SettingsButton className="fixed bottom-2 left-2" />
       <UpdateCards />
     </div>
   )

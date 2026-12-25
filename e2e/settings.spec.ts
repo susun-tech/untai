@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { launch, openSettings, pressInMenu, type TestApp } from './app'
+import { Ledger, chooseFolder, launch, openSettings, pressInMenu, type TestApp } from './app'
 
 let t: TestApp
 
@@ -54,6 +54,27 @@ test('there is one Settings window, and its sections work from the keyboard', as
   // A copy run from the source code can't update itself.
   await expect(settings.getByRole('switch', { name: /^Check for updates/ })).toBeDisabled()
   await expect(settings.getByText('This copy can’t update itself')).toBeVisible()
+})
+
+test('a button opens Settings, with a project open or without', async () => {
+  const ledger = new Ledger()
+  try {
+    const button = t.page.getByRole('button', { name: 'Settings', exact: true })
+    const opened = t.app.waitForEvent('window')
+    await button.click()
+    await expect((await opened).getByRole('heading', { name: 'Appearance' })).toBeVisible()
+    await chooseFolder(t, ledger.path)
+    await expect(t.page.getByRole('navigation', { name: 'Project' })).toBeVisible()
+    // It is on Updates, where it stays when it is asked for again.
+    const settings = await opened
+    await settings.getByRole('tab', { name: 'Updates' }).click()
+    await button.click()
+    await expect(settings.getByRole('tab', { name: 'Updates', selected: true })).toBeVisible()
+    const count = t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+    expect(await count).toBe(2)
+  } finally {
+    ledger.remove()
+  }
 })
 
 test('with only Settings open, the main window can be brought back', async () => {

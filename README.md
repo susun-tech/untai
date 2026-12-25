@@ -28,7 +28,7 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 - **Mine** is what is assigned to you, by the name bd uses for you or one you pick. **Due soon** is what is late or due within a week.
 - **⌘K** finds any bead, and **C** writes a new one.
 - Every change can be undone, from its notice or with **⌘Z**. One undo puts back every bead it changed.
-- Light and dark, like your system or as you choose in **Settings** (**⌘,**).
+- Light and dark, like your system or as you choose in **Settings**, at the bottom left (**⌘,**).
 - A change made in a terminal, or by an AI agent, shows up by itself.
 
 <picture>
