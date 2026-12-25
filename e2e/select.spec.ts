@@ -130,7 +130,7 @@ test('several are selected by box, by modifier and by keyboard', async () => {
   await expect(bar()).toContainText('2 selected')
   await page.getByRole('searchbox').fill('')
   await expect(bar()).toContainText('3 selected')
-  await inBar('Clear the selection').click()
+  await inBar('Unselect all').click()
   await expect(chosen()).toHaveCount(0)
 
   // Another layout or view starts with none.
@@ -238,7 +238,7 @@ test('the selection outlives its popups, and the focus goes back to the list', a
   await page.mouse.up()
   await expect(bar()).toContainText('3 selected')
 
-  await inBar('Clear the selection').focus()
+  await inBar('Unselect all').focus()
   await page.keyboard.press('Enter')
   await expect(bar()).toHaveCount(0)
   await expect(t.page.locator('[data-bead]:focus')).toHaveCount(1)
@@ -252,13 +252,34 @@ test('a right-click is for the whole selection, or for one bead outside it', asy
   await selectThree()
   await row(picker).click({ button: 'right' })
   await expect(page.getByText('Move 3 beads to')).toBeVisible()
-  await expect(item).toHaveText(['In progress', 'Blocked', 'Deferred'])
+  await expect(item).toHaveText([
+    'Assign 3 beads to',
+    'In progress',
+    'Blocked',
+    'Deferred',
+    'Unselect all'
+  ])
   await page.keyboard.press('Escape')
   await expect(bar()).toContainText('3 selected')
 
+  await row(picker).click({ button: 'right' })
+  await item.filter({ hasText: 'Unselect all' }).click()
+  await expect(item).toHaveCount(0)
+  await expect(chosen()).toHaveCount(0)
+  await expect(bar()).toHaveCount(0)
+  await expect(row(picker)).toBeFocused()
+
+  await selectThree()
   await row(totals).click({ button: 'right' })
   await expect(chosen()).toHaveText([/Totals are wrong/])
-  await expect(item).toHaveText(['Open', 'In progress', 'Blocked', 'Deferred', 'Closed'])
+  await expect(item).toHaveText([
+    'Open',
+    'Assign to',
+    'In progress',
+    'Blocked',
+    'Deferred',
+    'Closed'
+  ])
   await item.first().click()
   await expect(panel(totals)).toBeVisible()
 })

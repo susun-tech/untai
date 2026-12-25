@@ -2,9 +2,10 @@ import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from '@ui
 import { ChevronRightIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PriorityLevel, ProgressRing, StatusMark } from '@renderer/components/marks'
+import { openOnKey } from '@renderer/lib/contextKey'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
-import { Facts, ShortId, StatusMenu } from './Card'
+import { BeadMenu, Facts, ShortId } from './Card'
 import { branchesOf, openBlockers, type Index, type TreeNode } from './model'
 
 // Up to this many branches start open. A bigger project starts as a list of what is at the top.
@@ -85,9 +86,14 @@ function Nodes({ nodes, index }: { nodes: TreeNode[]; index: Index }): React.JSX
       <TreeItem
         key={bead.id}
         value={bead.id}
+        // The focus is on the item, but the menu is on the row inside it.
+        onKeyDown={(event) => {
+          const { target, currentTarget } = event
+          if (target === currentTarget) openOnKey(event, currentTarget.querySelector('[data-bead]'))
+        }}
         className="outline-none [&:focus-visible>[data-bead]]:outline-2 [&:focus-visible>[data-bead]]:-outline-offset-2 [&:focus-visible>[data-bead]]:outline-accent"
       >
-        <StatusMenu beads={[bead]}>
+        <BeadMenu beads={[bead]}>
           <TreeItemLabel
             data-bead={bead.id}
             onDoubleClick={({ target }) => {
@@ -127,7 +133,7 @@ function Nodes({ nodes, index }: { nodes: TreeNode[]; index: Index }): React.JSX
             )}
             <Facts bead={bead} blockers={openBlockers(bead, index.byId).length} />
           </TreeItemLabel>
-        </StatusMenu>
+        </BeadMenu>
         {children.length > 0 && (
           <TreeGroup className="ml-[13px] border-l border-line pl-2">
             <Nodes nodes={children} index={index} />

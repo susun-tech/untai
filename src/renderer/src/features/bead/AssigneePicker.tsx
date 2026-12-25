@@ -10,13 +10,25 @@ import {
   ComboboxList,
   ComboboxTrigger
 } from '@renderer/components/ui-sdk/combobox'
-import { peopleIn, shared } from '@renderer/features/board/model'
+import { MenuRadioGroup, MenuRadioItem } from '@renderer/components/ui-sdk/menu'
+import { peopleIn, shared, type Choice } from '@renderer/features/board/model'
 import { useMe } from '@renderer/store/identity'
 import { useWorkspace } from '@renderer/store/workspace'
 
 const NOBODY = 'nobody'
 const keyOf = (name: string | undefined): string => (name ? `person:${name}` : NOBODY)
 const nameOf = (key: string): string => (key === NOBODY ? '' : key.slice('person:'.length))
+
+// Oneself first.
+function usePeople(): Choice[] {
+  const beads = useWorkspace((s) => s.beads)
+  const me = useMe()
+  return useMemo(() => {
+    const all = peopleIn(beads)
+    const mine = me ? [all.find(({ value }) => value === me) ?? { value: me, count: 0 }] : []
+    return [...mine, ...all.filter(({ value }) => value !== me)]
+  }, [beads, me])
+}
 
 export function AssigneePicker({ bead }: { bead: Bead }): React.JSX.Element {
   return (
@@ -39,14 +51,9 @@ export function AssigneeChoices({
   beads: chosen,
   ...trigger
 }: { beads: Bead[] } & ComponentProps<typeof ComboboxTrigger>): React.JSX.Element {
-  const beads = useWorkspace((s) => s.beads)
   const change = useWorkspace((s) => s.change)
   const me = useMe()
-  const people = useMemo(() => {
-    const all = peopleIn(beads)
-    const mine = me ? [all.find(({ value }) => value === me) ?? { value: me, count: 0 }] : []
-    return [...mine, ...all.filter(({ value }) => value !== me)]
-  }, [beads, me])
+  const people = usePeople()
   const current = shared(chosen.map((bead) => bead.assignee ?? ''))
   const [button, setButton] = useState<HTMLButtonElement | null>(null)
   const [query, setQuery] = useState('')
@@ -113,5 +120,34 @@ export function AssigneeChoices({
         </ComboboxList>
       </ComboboxContent>
     </Combobox>
+  )
+}
+
+// The same people as a menu, which has no room for typing: a new name goes in the picker.
+export function AssigneeItems({ beads }: { beads: Bead[] }): React.JSX.Element {
+  const change = useWorkspace((s) => s.change)
+  const me = useMe()
+  const people = usePeople()
+  const current = shared(beads.map((bead) => bead.assignee ?? ''))
+  return (
+    <MenuRadioGroup
+      value={current === undefined ? null : keyOf(current)}
+      onValueChange={(key) => {
+        const ids = beads.map((bead) => bead.id)
+        void change(ids, { field: 'assignee', value: nameOf(key) })
+      }}
+    >
+      <MenuRadioItem closeOnSelect value={NOBODY}>
+        Unassigned
+      </MenuRadioItem>
+      {people.map(({ value }) => (
+        <MenuRadioItem closeOnSelect key={value} value={keyOf(value)} label={value}>
+          <span className="truncate" title={value}>
+            {value}
+          </span>
+          {value === me && <span className="shrink-0 text-muted">you</span>}
+        </MenuRadioItem>
+      ))}
+    </MenuRadioGroup>
   )
 }

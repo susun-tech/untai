@@ -81,6 +81,47 @@ test('several are assigned at once, and one undo gives each back to who had it',
   })
 })
 
+test('a right-click assigns them too', async () => {
+  const { page } = t
+  const person = page.getByRole('menuitemradio')
+  await selectThree()
+  await row(picker).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Assign 3 beads to' }).hover()
+  await expect(person.first()).toHaveText('Unassigned')
+  // They have different people, so none is ticked.
+  await expect(person.and(page.locator('[aria-checked="true"]'))).toHaveCount(0)
+  await person.filter({ hasText: 'Ana' }).click()
+  await expect(person).toHaveCount(0)
+  await expect(said('Assigned to Ana')).toBeVisible(slow)
+  await expect(bar()).toContainText('3 selected')
+  await allThree({ assignee: 'Ana' })
+
+  // By keyboard, for the one that has the focus.
+  await page.keyboard.press('Escape')
+  await row(webhook).click()
+  await page.keyboard.press('Shift+F10')
+  await page.keyboard.type('assign')
+  await page.keyboard.press('ArrowRight')
+  await expect(person.filter({ hasText: 'Ana' })).toHaveAttribute('aria-checked', 'true')
+  await expect(person.first()).toBeFocused()
+  await page.keyboard.type('ana')
+  await expect(person.filter({ hasText: 'Ana' })).toBeFocused()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  await expect(person).toHaveCount(0)
+  await expect(row(webhook)).toBeFocused()
+  await saved({ [webhook]: { assignee: '' }, [picker]: { assignee: 'Ana' } })
+
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(said('Undone. Assigned to Ana')).toBeVisible(slow)
+  await page.keyboard.press('ControlOrMeta+z')
+  await saved({
+    [webhook]: { assignee: 'Ana' },
+    [picker]: { assignee: '' },
+    [model]: { assignee: 'Dewi' }
+  })
+})
+
 test('what a filter hides is left alone', async () => {
   const { page } = t
   await selectThree()

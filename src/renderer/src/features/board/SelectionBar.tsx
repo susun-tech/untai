@@ -126,8 +126,8 @@ export function SelectionBar({
         </ToolbarButton>
         <ToolbarSeparator className="mx-1 h-4 w-px bg-line" />
         <ToolbarButton
-          aria-label="Clear the selection"
-          title="Clear the selection"
+          aria-label="Unselect all"
+          title="Unselect all"
           className={BUTTON}
           onClick={() => select([])}
         >

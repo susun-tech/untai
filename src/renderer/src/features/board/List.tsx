@@ -3,61 +3,77 @@ import { Listbox, ListboxGroup, ListboxItem, type ListboxController } from '@ui-
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PriorityLevel, StatusMark } from '@renderer/components/marks'
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuContextTrigger,
+  MenuGroup,
+  MenuGroupLabel
+} from '@renderer/components/ui-sdk/menu'
 import { agoLabel, dateLabel, statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
+import { useColumns, type ColumnId } from '@renderer/store/columns'
 import { useSorting } from '@renderer/store/sorting'
 import { useWorkspace } from '@renderer/store/workspace'
-import { Facts, ShortId, StatusMenu } from './Card'
+import { BeadMenu, Facts, ShortId } from './Card'
 import { openBlockers, type BeadSort, type Column, type Index } from './model'
 
 const PAGE = 100
 
-// The board narrows when a bead is open, and the title needs the room more.
 const PERSON = 'w-28 shrink-0 truncate pl-3 text-[12px] text-muted'
-const AUTHOR = `${PERSON} @max-4xl:hidden`
-const ASSIGNEE = `${PERSON} @max-2xl:hidden`
 const DATE = 'w-28 shrink-0 truncate pl-3 text-right text-[12px] text-muted tabular-nums'
-const CREATED = `${DATE} @max-[960px]:hidden`
-const UPDATED = `${DATE} @max-xl:hidden`
+
+// The board narrows when a bead is open, and the title needs the room more. The columns go one by
+// one, Created first, and one that is hidden leaves its room to the others.
+const STAYING: ColumnId[] = ['updated', 'assignee', 'author', 'created']
+const ROOM = ['@max-xl:hidden', '@max-2xl:hidden', '@max-4xl:hidden', '@max-[960px]:hidden']
+const roomFor = (column: ColumnId, hidden: ColumnId[]): string =>
+  ROOM[STAYING.filter((one) => !hidden.includes(one)).indexOf(column)]
 
 // What a heading sorts by when chosen, then when chosen again.
 const HEADINGS: {
+  column: ColumnId
   label: string
   sorts: { sort: BeadSort; says: string; icon: typeof ArrowUpIcon }[]
   className: string
 }[] = [
   {
+    column: 'author',
     label: 'Author',
     sorts: [
       { sort: 'author', says: 'A to Z', icon: ArrowUpIcon },
       { sort: 'author-z', says: 'Z to A', icon: ArrowDownIcon }
     ],
-    className: AUTHOR
+    className: PERSON
   },
   {
+    column: 'assignee',
     label: 'Assignee',
     sorts: [
       { sort: 'assignee', says: 'A to Z', icon: ArrowUpIcon },
       { sort: 'assignee-z', says: 'Z to A', icon: ArrowDownIcon }
     ],
-    className: ASSIGNEE
+    className: PERSON
   },
   {
+    column: 'created',
     label: 'Created',
     sorts: [
       { sort: 'newest', says: 'newest first', icon: ArrowDownIcon },
       { sort: 'oldest', says: 'oldest first', icon: ArrowUpIcon }
     ],
     // The arrow goes before the word, which stays above the ends of the dates.
-    className: cn(CREATED, 'flex-row-reverse')
+    className: cn(DATE, 'flex-row-reverse')
   },
   {
+    column: 'updated',
     label: 'Updated',
     sorts: [
       { sort: 'updated', says: 'newest first', icon: ArrowDownIcon },
       { sort: 'stalest', says: 'oldest first', icon: ArrowUpIcon }
     ],
-    className: cn(UPDATED, 'flex-row-reverse')
+    className: cn(DATE, 'flex-row-reverse')
   }
 ]
 
@@ -196,22 +212,27 @@ function Group({
   const several = chosen.length > 1
   const picked = new Set(several ? chosen : [])
   const [count, setCount] = useState(PAGE)
+  const hidden = useColumns((s) => s.hidden)
   const { status, beads } = column
   return (
     // The margin takes back the room kept for its own heading when a row scrolls into view.
     <ListboxGroup aria-label={statusLabel(status)} className="mb-3 -scroll-mt-9">
-      <div className="sticky top-0 z-10 flex h-9 items-center rounded-[6px] bg-sunken px-3">
+      <ColumnsMenu hidden={hidden}>
         <h2 className="flex min-w-0 flex-1 items-center gap-2 font-medium">
           <StatusMark status={status} />
           {statusLabel(status)}
           <span className="font-normal text-muted tabular-nums">{beads.length}</span>
         </h2>
-        {HEADINGS.map((heading) => (
-          <Heading key={heading.label} {...heading} />
+        {HEADINGS.filter(({ column }) => !hidden.includes(column)).map((heading) => (
+          <Heading
+            key={heading.column}
+            {...heading}
+            className={cn(heading.className, roomFor(heading.column, hidden))}
+          />
         ))}
-      </div>
+      </ColumnsMenu>
       {beads.slice(0, count).map((bead) => (
-        <StatusMenu
+        <BeadMenu
           key={bead.id}
           beads={picked.has(bead) ? chosen : [bead]}
           onOpenChange={(open) => {
@@ -261,20 +282,37 @@ function Group({
                 withAssignee={false}
               />
             </span>
-            <span title={bead.created_by} className={AUTHOR}>
-              {bead.created_by}
-            </span>
-            <span title={bead.assignee} className={cn(ASSIGNEE, bead.assignee && 'text-ink')}>
-              {bead.assignee}
-            </span>
-            <span title={dateLabel(bead.created_at)} className={CREATED}>
-              {agoLabel(bead.created_at)}
-            </span>
-            <span title={dateLabel(bead.updated_at)} className={UPDATED}>
-              {agoLabel(bead.updated_at)}
-            </span>
+            {!hidden.includes('author') && (
+              <span title={bead.created_by} className={cn(PERSON, roomFor('author', hidden))}>
+                {bead.created_by}
+              </span>
+            )}
+            {!hidden.includes('assignee') && (
+              <span
+                title={bead.assignee}
+                className={cn(PERSON, roomFor('assignee', hidden), bead.assignee && 'text-ink')}
+              >
+                {bead.assignee}
+              </span>
+            )}
+            {!hidden.includes('created') && (
+              <span
+                title={dateLabel(bead.created_at)}
+                className={cn(DATE, roomFor('created', hidden))}
+              >
+                {agoLabel(bead.created_at)}
+              </span>
+            )}
+            {!hidden.includes('updated') && (
+              <span
+                title={dateLabel(bead.updated_at)}
+                className={cn(DATE, roomFor('updated', hidden))}
+              >
+                {agoLabel(bead.updated_at)}
+              </span>
+            )}
           </ListboxItem>
-        </StatusMenu>
+        </BeadMenu>
       ))}
       {beads.length > count && (
         <button
@@ -287,6 +325,48 @@ function Group({
         </button>
       )}
     </ListboxGroup>
+  )
+}
+
+// The row of headings, where a right-click says which columns to show, in every group.
+function ColumnsMenu({
+  hidden,
+  children
+}: {
+  hidden: ColumnId[]
+  children: React.ReactNode
+}): React.JSX.Element {
+  const setShown = useColumns((s) => s.setShown)
+  return (
+    <Menu>
+      <MenuContextTrigger
+        // With no heading left to have the focus, it has it itself, or no key could open the menu.
+        {...(hidden.length === HEADINGS.length && {
+          tabIndex: 0,
+          role: 'group',
+          'aria-label': 'Columns',
+          onKeyDown: ownKeys
+        })}
+        className="focus-ring sticky top-0 z-10 flex h-9 items-center rounded-[6px] bg-sunken px-3 ring-within"
+      >
+        {children}
+      </MenuContextTrigger>
+      <MenuContent className="min-w-44">
+        <MenuGroup>
+          <MenuGroupLabel>Columns</MenuGroupLabel>
+          {HEADINGS.map(({ column, label }) => (
+            <MenuCheckboxItem
+              key={column}
+              value={column}
+              checked={!hidden.includes(column)}
+              onCheckedChange={(shown) => setShown(column, shown)}
+            >
+              {label}
+            </MenuCheckboxItem>
+          ))}
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   )
 }
 

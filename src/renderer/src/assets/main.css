@@ -132,6 +132,29 @@
   --ring-offset: -1px;
 }
 
+/* A bar in the place of words still on their way, with a glint that crosses it. */
+@utility shimmer {
+  --bar: color-mix(in srgb, var(--ink) 7%, transparent);
+  background: linear-gradient(
+      100deg,
+      var(--bar) 35%,
+      color-mix(in srgb, var(--ink) 15%, transparent) 50%,
+      var(--bar) 65%
+    )
+    100% 0 / 300% 100%;
+  border-radius: 4px;
+  animation: shimmer 1.6s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 0 0;
+  }
+}
+
 /* A bead's own Markdown. */
 @layer components {
   .prose-bead {

@@ -137,6 +137,60 @@ test('the headings of the list sort it, in step with the Sort button', async () 
   await expect(heading(/^Updated$/)).toBeVisible()
 })
 
+test('a right-click on the headings says which columns to show', async () => {
+  const { page } = t
+  const heading = (name: RegExp): Locator => open().getByRole('button', { name })
+  const column = (name: string): Locator => page.getByRole('menuitemcheckbox', { name })
+  const row = open().locator('[data-bead]', { hasText: 'Add a logo' })
+  const author = await row.locator('[title]').nth(-4).textContent()
+  await page.getByRole('heading', { name: 'Open' }).click({ button: 'right' })
+  await expect(column('Author')).toHaveAttribute('aria-checked', 'true')
+  await column('Author').click()
+  // It stays open for the next one.
+  await expect(column('Author')).toHaveAttribute('aria-checked', 'false')
+  await column('Created').click()
+  await page.keyboard.press('Escape')
+  await expect(column('Author')).toHaveCount(0)
+  await expect(heading(/./)).toHaveText(['Assignee', 'Updated'])
+  await expect(row.getByText(author!, { exact: true })).toHaveCount(0)
+  await expect(row.getByText('Dewi', { exact: true })).toBeVisible()
+  await expect(row.getByText(/ago$|^this minute$/)).toHaveCount(1)
+
+  // Kept, and by keyboard from a heading, down to none and back.
+  await page.reload()
+  await chooseFolder(t, ledger.path)
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await expect(heading(/./)).toHaveText(['Assignee', 'Updated'])
+  await heading(/^Assignee/).focus()
+  await page.keyboard.press('Shift+F10')
+  for (const name of ['Assignee', 'Updated']) {
+    await page.keyboard.type(name.toLowerCase())
+    await expect(column(name)).toBeFocused()
+    await page.keyboard.press('Space')
+  }
+  await expect(heading(/./)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await open().getByRole('group', { name: 'Columns' }).focus()
+  await page.keyboard.press('Shift+F10')
+  await column('Created').click()
+  // In a narrow list Created is the first to go, but it has the room of the others now.
+  const size = (width: number): Promise<void> =>
+    t.app.evaluate(
+      ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 800),
+      width
+    )
+  await size(1000)
+  await expect(heading(/^Created/)).toBeVisible()
+  await expect(row.getByText(/ago$|^this minute$/)).toBeVisible()
+  for (const name of ['Author', 'Assignee', 'Updated']) await column(name).click()
+  await expect(heading(/^Created/)).toBeHidden()
+  await expect(heading(/^Updated/)).toBeVisible()
+  await size(1280)
+  await page.keyboard.press('Escape')
+  await expect(heading(/./)).toHaveText(['Author', 'Assignee', 'Created', 'Updated'])
+  await expect(heading(/^Created/)).toBeVisible()
+})
+
 test('sorting a list scrolled down goes back to the start of the group in view', async () => {
   const { page } = t
   const rows = Array.from({ length: 160 }, (_, i) => ({

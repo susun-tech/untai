@@ -199,6 +199,7 @@ export function BeadPanel({
           )}
           <Links title="Waiting on" beads={openBlockers(bead, index.byId)} onOpen={openBead} />
           <Links title="Inside" beads={index.children.get(bead.id) ?? []} onOpen={openBead} />
+          {!detail && !error && <Loading comments={bead.comment_count ?? 0} />}
           {detail && (
             <>
               <Texts
@@ -219,6 +220,37 @@ export function BeadPanel({
         </div>
       </div>
     </SidePanel>
+  )
+}
+
+// In the place of the long texts and the comments, which the list comes without.
+function Loading({ comments }: { comments: number }): React.JSX.Element {
+  return (
+    <div
+      // Not seen at all for a bead that is passed by, or read at once.
+      className="relative transition-opacity delay-100 duration-200 starting:opacity-0 motion-reduce:duration-0"
+    >
+      <p className="sr-only">Loading…</p>
+      <div aria-hidden className="mt-7 flex flex-col gap-2">
+        <div className="shimmer mb-1 h-3 w-24" />
+        <div className="shimmer h-3" />
+        <div className="shimmer h-3 w-[94%]" />
+        <div className="shimmer h-3 w-[97%]" />
+        <div className="shimmer h-3 w-3/5" />
+      </div>
+      {comments > 0 && (
+        <div aria-hidden className="mt-8">
+          <div className="shimmer mb-3 h-3 w-20" />
+          {Array.from({ length: Math.min(comments, 3) }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2 border-t border-line py-4">
+              <div className="shimmer mb-1 h-2.5 w-32" />
+              <div className="shimmer h-3" />
+              <div className="shimmer h-3 w-2/3" />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

@@ -22,8 +22,8 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 
 - Drag a card to another column to change its status, or move it with **Shift** and an arrow key.
 - The same beads as a list, with who wrote each one, who has it, and when it was created and changed, or as a tree of what is inside what.
-- Filter by status or by what is waiting on another bead with one click, and by priority, type, label, assignee or what is overdue from the Filter menu. Sort by priority, date, title, author or assignee. In the list, the column headings sort too.
-- Double-click a bead to open it, or select it and press **Enter**.
+- Filter by status or by what is waiting on another bead with one click, and by priority, type, label, assignee or what is overdue from the Filter menu. Sort by priority, date, title, author or assignee. In the list, the column headings sort too, and a right-click on them says which columns to show.
+- Double-click a bead to open it, or select it and press **Enter**. Right-click it to assign it or change its status.
 - In the list, select several beads with **⌘**-click, **Shift**-click or the box at the start of a row, and change them together: who has them, their priority, labels, epic and status. **Copy ids** is for pasting them to an agent. Closing stays one at a time.
 - **Mine** is what is assigned to you, by the name bd uses for you or one you pick. **Due soon** is what is late or due within a week.
 - **⌘K** finds any bead, and **C** writes a new one.

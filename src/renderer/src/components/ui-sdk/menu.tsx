@@ -3,6 +3,7 @@
 // table's, a tab's, a cell's). An item runs its `onSelect`, from the pointer or the keyboard.
 import {
   Menu as MenuRoot,
+  MenuCheckboxItem as MenuCheckboxItemPart,
   MenuContent as MenuContentPart,
   MenuContextTrigger as MenuContextTriggerPart,
   MenuGroup,
@@ -21,6 +22,7 @@ import {
 } from '@ui-sdk/react/menu'
 import type { ComponentProps, ReactNode } from 'react'
 import { CheckIcon, ChevronRightIcon } from 'lucide-react'
+import { openOnKey } from '@renderer/lib/contextKey'
 import { cn } from '@renderer/lib/utils'
 
 // The list: in the top layer, over the page (and over the macOS title band, which would
@@ -53,9 +55,19 @@ function MenuContent({
 // A right-click area. `select-none` so a long press or right-click doesn't select its text.
 function MenuContextTrigger({
   className,
+  onKeyDown,
   ...props
 }: ComponentProps<typeof MenuContextTriggerPart>): React.JSX.Element {
-  return <MenuContextTriggerPart className={cn('select-none', className)} {...props} />
+  return (
+    <MenuContextTriggerPart
+      className={cn('select-none', className)}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        openOnKey(event, event.target as Element)
+      }}
+      {...props}
+    />
+  )
 }
 
 // `destructive` (Drop, Truncate) is in the danger colour.
@@ -126,6 +138,24 @@ function MenuSubContent({
   return <MenuSubContentPart className={cn(CONTENT, 'shadow-lg', className)} {...props} />
 }
 
+// Something on or off (a column of the list), with a check while it is on.
+function MenuCheckboxItem({
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof MenuCheckboxItemPart>, 'children'> & {
+  children?: ReactNode
+}): React.JSX.Element {
+  return (
+    <MenuCheckboxItemPart className={cn(ITEM, 'pr-8', className)} {...props}>
+      {children}
+      <MenuItemIndicator className="pointer-events-none absolute right-2 flex">
+        <CheckIcon />
+      </MenuItemIndicator>
+    </MenuCheckboxItemPart>
+  )
+}
+
 // A choice among others (the account to switch to), with a check on the chosen one.
 function MenuRadioItem({
   className,
@@ -146,6 +176,7 @@ function MenuRadioItem({
 
 export {
   Menu,
+  MenuCheckboxItem,
   MenuContent,
   MenuContextTrigger,
   MenuGroup,

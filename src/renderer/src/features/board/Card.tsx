@@ -1,5 +1,13 @@
 import type { Bead } from '@shared/types'
-import { CalendarIcon, MessageSquareIcon, OctagonMinusIcon, PanelRightIcon } from 'lucide-react'
+import {
+  CalendarIcon,
+  MessageSquareIcon,
+  OctagonMinusIcon,
+  PanelRightIcon,
+  UserIcon,
+  XIcon
+} from 'lucide-react'
+import { useRef } from 'react'
 import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import {
   Menu,
@@ -8,8 +16,12 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
-  MenuSeparator
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger
 } from '@renderer/components/ui-sdk/menu'
+import { AssigneeItems } from '@renderer/features/bead/AssigneePicker'
 import {
   STATUSES,
   counted,
@@ -98,8 +110,10 @@ export function ShortId({ id, className }: { id: string; className?: string }): 
   )
 }
 
-// A right-click opens a bead, or moves it without dragging it.
-export function StatusMenu({
+const ROWS = 'main [role="option"], main [role="treeitem"]'
+
+// What a right-click offers for a bead, or for all the selected ones.
+export function BeadMenu({
   beads,
   onOpenChange,
   children
@@ -109,26 +123,57 @@ export function StatusMenu({
   children: React.JSX.Element
 }): React.JSX.Element {
   const openBead = useWorkspace((s) => s.openBead)
+  const select = useWorkspace((s) => s.select)
   const several = beads.length > 1
+  const row = useRef<HTMLDivElement>(null)
+  // The rows from this one on, then back from it. The first still there gets the focus afterwards,
+  // since the menu can take the bead out of the view.
+  const near = useRef<HTMLElement[]>([])
+  const them = several ? `${counted(beads.length, 'bead')} ` : ''
   return (
-    <Menu onOpenChange={onOpenChange}>
-      <MenuContextTrigger render={children} />
-      <MenuContent className="min-w-44">
+    <Menu
+      onOpenChange={(open) => {
+        onOpenChange?.(open)
+        if (!open) return
+        const all = [...document.querySelectorAll<HTMLElement>(ROWS)]
+        const at = Math.max(all.indexOf(row.current?.closest<HTMLElement>(ROWS) as HTMLElement), 0)
+        near.current = [...all.slice(at), ...all.slice(0, at).reverse()]
+      }}
+    >
+      <MenuContextTrigger ref={row} render={children} />
+      <MenuContent
+        className="min-w-44"
+        finalFocus={() => near.current.find((one) => one.isConnected)}
+      >
         {!several && (
-          <>
-            <MenuItem value="open-bead" onSelect={() => openBead(beads[0].id)}>
-              <PanelRightIcon aria-hidden className="text-muted" />
-              Open
-            </MenuItem>
-            <MenuSeparator />
-          </>
+          <MenuItem value="open-bead" onSelect={() => openBead(beads[0].id)}>
+            <PanelRightIcon aria-hidden className="text-muted" />
+            Open
+          </MenuItem>
         )}
+        <MenuSub>
+          <MenuSubTrigger>
+            <UserIcon aria-hidden className="text-muted" />
+            Assign {them}to
+          </MenuSubTrigger>
+          <MenuSubContent className="max-w-72 min-w-44">
+            <AssigneeItems beads={beads} />
+          </MenuSubContent>
+        </MenuSub>
+        <MenuSeparator />
         <MenuGroup>
-          <MenuGroupLabel>
-            {several ? `Move ${counted(beads.length, 'bead')} to` : 'Move to'}
-          </MenuGroupLabel>
+          <MenuGroupLabel>Move {them}to</MenuGroupLabel>
           <StatusItems beads={beads} />
         </MenuGroup>
+        {several && (
+          <>
+            <MenuSeparator />
+            <MenuItem value="unselect-all" onSelect={() => select([])}>
+              <XIcon aria-hidden className="text-muted" />
+              Unselect all
+            </MenuItem>
+          </>
+        )}
       </MenuContent>
     </Menu>
   )
@@ -175,7 +220,7 @@ export function Card({
   const select = useWorkspace((s) => s.select)
   const openBead = useWorkspace((s) => s.openBead)
   return (
-    <StatusMenu beads={[bead]}>
+    <BeadMenu beads={[bead]}>
       <button
         type="button"
         data-bead={bead.id}
@@ -205,6 +250,6 @@ export function Card({
           <Facts bead={bead} blockers={blockers} />
         </span>
       </button>
-    </StatusMenu>
+    </BeadMenu>
   )
 }
