@@ -5,11 +5,7 @@ import { expect, test } from '@playwright/test'
 import { Ledger } from '../e2e/app'
 import { ROOT, startBuilt, stopBuilt } from './built'
 
-// No release has had files for Windows yet, and GitHub says so.
-const ANSWER =
-  process.platform === 'win32'
-    ? /^Up to date\.|is available\.$|Cannot find latest\.yml/
-    : /^Up to date\.|is available\.$/
+const ANSWER = /^Up to date\.|is available\.$/
 
 let ledger: Ledger | undefined
 let dir: string | undefined
