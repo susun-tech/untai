@@ -5,12 +5,18 @@ import { create } from 'zustand'
 // The app's updater, as the main process last reported it. Null until it has.
 export const useUpdates = create<{ state: UpdateState | null }>(() => ({ state: null }))
 
+export const notSaved = (cause: Error): void =>
+  void toast.error('Couldn’t save your choice about updates', { description: cause.message })
+
 // Called once, before React renders.
 export function followUpdates(): void {
   window.api.updates.onChanged((state) => {
-    // A check that fails by itself says nothing, but this one was asked for.
-    if (state.status === 'error' && useUpdates.getState().state?.status === 'downloading')
-      toast.error('Couldn’t download the update', { description: state.error ?? undefined })
+    // What fails by itself says nothing here (Settings says why), but this was asked for.
+    const before = useUpdates.getState().state?.status
+    if (state.status === 'error' && state.asked && (before === 'downloading' || before === 'ready'))
+      toast.error(`Couldn’t ${state.failed === 'install' ? 'install' : 'download'} the update`, {
+        description: state.error ?? undefined
+      })
     useUpdates.setState({ state })
   })
   void window.api.updates.state().then((state) => {

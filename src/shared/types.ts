@@ -116,15 +116,18 @@ export type Unsent =
 
 // Where the app's updater is. A version is there while one is available, downloading or ready.
 export interface UpdateProgress {
-  // An available one waits for the user to choose Download; a ready one installs at quit.
+  // An available one waits for the user to choose Download, unless updates download by themselves; a
+  // ready one installs at quit.
   status: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'
   version: string | null
   percent: number
   error: string | null
   // The user chose Later: it stays out of sight until the next launch, or a check by hand.
   dismissed: boolean
-  // What went wrong, when the status is `error`.
-  failed: 'check' | 'download' | null
+  // What went wrong, when the status is `error`. `install` is a downloaded update the system refused.
+  failed: 'check' | 'download' | 'install' | null
+  // The user asked for the check or the download, so its failing is said.
+  asked: boolean
   // When a check last had an answer, since the app opened.
   checkedAt: number | null
 }
@@ -135,6 +138,9 @@ export interface UpdateState extends UpdateProgress {
   supported: boolean
   // Whether it may check by itself. Null until the user has said.
   automatic: boolean | null
+  // Whether a version found downloads by itself. Off until the user turns it on: a yes to checking
+  // was given on the promise that nothing downloads until they say so.
+  downloads: boolean
 }
 
 export const THEMES = ['system', 'light', 'dark'] as const

@@ -10,6 +10,7 @@ import {
   dismissUpdate,
   downloadUpdate,
   installUpdate,
+  setDownloads,
   updateState
 } from './updates'
 import { watchProject } from './watch'
@@ -70,7 +71,10 @@ export function registerIpc(): void {
   handle('settings:setTheme', (_event, theme: Theme) => setTheme(theme))
 
   handle('updates:state', () => updateState())
-  handle('updates:allow', (_event, automatic: boolean) => allowChecks(automatic === true))
+  handle('updates:allow', (_event, automatic: boolean, downloads?: boolean) =>
+    allowChecks(automatic === true, downloads === undefined ? undefined : downloads === true)
+  )
+  handle('updates:setDownloads', (_event, on: boolean) => setDownloads(on === true))
   handle('updates:check', () => checkNow())
   handle('updates:download', () => downloadUpdate())
   handle('updates:install', () => installUpdate())

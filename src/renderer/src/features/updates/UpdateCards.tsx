@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import type { UpdateState } from '@shared/types'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@renderer/components/ui'
-import { useUpdates } from '@renderer/store/updates'
-import { APPEAR, ReleaseNotes, UpdateActions } from './UpdateBadge'
+import { notSaved, useUpdates } from '@renderer/store/updates'
+import { APPEAR, AutoDownload, ReleaseNotes, UpdateActions } from './UpdateBadge'
 
 // The start screen's corner, where nothing is under way to interrupt: may Untai check for updates,
 // until that is answered, and then any version found.
@@ -18,17 +19,28 @@ export function UpdateCards(): React.JSX.Element | null {
         <UpdateActions state={state} />
       </Card>
     )
-  if (state.automatic !== null) return null
+  return state.automatic === null ? <Question state={state} /> : null
+}
+
+function Question({ state }: { state: UpdateState }): React.JSX.Element {
+  // Until the box is clicked here it shows what Settings has, which can change while this is up.
+  const [ticked, setTicked] = useState<boolean | null>(null)
+  const downloads = ticked ?? state.downloads
   return (
     <Card title="Check for updates automatically?">
       <p className="mt-1 text-[12px] text-muted">
         Untai would ask GitHub for the latest version now and then, and tell you when there is a new
-        one. Nothing downloads until you say so, and nothing about your beads is sent. You can
-        change this in Settings.
+        one. Nothing about your beads is sent, and nothing downloads until you say so, unless you
+        tick the box. You can change this in Settings.
       </p>
+      <AutoDownload checked={downloads} onChange={setTicked} />
       <div className="mt-3 flex justify-end gap-2">
-        <Button onClick={() => void window.api.updates.allow(false)}>No</Button>
-        <Button variant="primary" onClick={() => void window.api.updates.allow(true)}>
+        {/* A no to checking leaves the box out of it. */}
+        <Button onClick={() => window.api.updates.allow(false).catch(notSaved)}>No</Button>
+        <Button
+          variant="primary"
+          onClick={() => window.api.updates.allow(true, downloads).catch(notSaved)}
+        >
           Yes
         </Button>
       </div>

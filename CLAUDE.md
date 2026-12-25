@@ -29,7 +29,9 @@ A change shows at once, then everything is read back. `epoch` in the store drops
 
 ## Updates
 
-`updates.ts` runs electron-updater against this repository's published GitHub releases, as Susun does; `updater.ts` is its state, apart from Electron so it can be unit-tested. Nothing is checked until the user says yes (`updates.json` in userData) or asks (Check for Updates… in the menu, Check now in Settings), nothing downloads until they press Download, and it installs when the app quits. Restart now quits the usual way, so it waits for changes still being saved, and one that fails stops it (`cancelInstall`).
+`updates.ts` runs electron-updater against this repository's published GitHub releases, as Susun does; `updater.ts` is its state, apart from Electron so it can be unit-tested. Nothing is checked until the user says yes (`updates.json` in userData) or asks (Check for Updates… in the menu, Check now in Settings), nothing downloads until they press Download or turn on automatic downloads (`downloads` in the same file, off by default, since a yes to checking promised that nothing downloads until they say so), and it installs when the app quits. Update now quits the usual way, so it waits for changes still being saved, and one that fails stops it (`cancelInstall`). It is only in the main window, which knows of unsaved text.
+
+`createUpdates` starts an automatic download itself, so the library's own `autoDownload` stays off. A failure is said in the main window only if the user asked for the check or the download (`asked`); Settings always says it. macOS takes an update in only after `update-downloaded`, and may refuse it: that is `failed: 'install'`, and the next check tries again. If the windows have already closed to install it, `restartWithout` says so and opens the same version again.
 
 `UNTAI_UPDATES=1` turns it on in an unpackaged app; `e2e/updates.spec.ts` uses it and replaces the library's calls, so it never shows that a real update installs. To try that, build two versions, signed but under another `appId`, `name` and `productName`, with a `generic` `publish` on a local server: under Untai's own names they would share its data.
 

@@ -9,7 +9,7 @@ import {
 import { useState, type ComponentProps } from 'react'
 import { Button } from '@renderer/components/ui'
 import { cn } from '@renderer/lib/utils'
-import { useUpdates } from '@renderer/store/updates'
+import { notSaved, useUpdates } from '@renderer/store/updates'
 import { useWorkspace } from '@renderer/store/workspace'
 
 // For what arrives on its own.
@@ -33,7 +33,28 @@ export function ReleaseNotes({ version }: { version: string | null }): React.JSX
   )
 }
 
-// Later hides it until the next launch.
+// Under a question about updates: whether new versions download by themselves.
+export function AutoDownload({
+  checked,
+  onChange
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}): React.JSX.Element {
+  return (
+    <label className="mt-2 flex items-center gap-1.5 text-[12px]">
+      <input
+        type="checkbox"
+        className="focus-ring size-3.5 accent-accent"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      Download updates automatically
+    </label>
+  )
+}
+
+// Later hides it until the next launch. Ticking the box downloads this version and every later one.
 export function UpdateActions({
   state,
   onDone
@@ -45,8 +66,9 @@ export function UpdateActions({
     (s) =>
       Object.values(s.drafts).some((text) => text.trim()) || Object.values(s.edits).some(Boolean)
   )
+  const [always, setAlways] = useState(false)
   const act = (action: () => Promise<void>): void => {
-    void action()
+    action().catch(notSaved)
     onDone?.()
   }
   const ready = state.status === 'ready'
@@ -54,17 +76,25 @@ export function UpdateActions({
     <>
       {ready && unsaved && (
         <p className="mt-2 text-[12px] text-danger">
-          You have text you haven’t saved. Quitting or restarting loses it.
+          You have text you haven’t saved. Quitting or updating loses it.
         </p>
       )}
+      {!ready && <AutoDownload checked={always} onChange={setAlways} />}
       <div className="mt-3 flex justify-end gap-2">
         <Button onClick={() => act(window.api.updates.later)}>Later</Button>
         {ready ? (
           <Button variant="primary" onClick={() => act(window.api.updates.install)}>
-            {unsaved ? 'Restart anyway' : 'Restart now'}
+            {unsaved ? 'Update anyway' : 'Update now'}
           </Button>
         ) : (
-          <Button variant="primary" onClick={() => act(window.api.updates.download)}>
+          <Button
+            variant="primary"
+            onClick={() =>
+              act(() =>
+                always ? window.api.updates.setDownloads(true) : window.api.updates.download()
+              )
+            }
+          >
             Download
           </Button>
         )}
@@ -73,29 +103,39 @@ export function UpdateActions({
   )
 }
 
+type PillProps = { className?: string } & Pick<
+  ComponentProps<typeof PopoverContent>,
+  'side' | 'align'
+>
+
 // How far a download is, and then that it is ready. With `offer`, also a version found but not
 // downloaded, which the start screen has a card for instead (UpdateCards).
 export function UpdateBadge({
   offer = false,
-  className,
-  ...position
-}: { offer?: boolean; className?: string } & Pick<
-  ComponentProps<typeof PopoverContent>,
-  'side' | 'align'
->): React.JSX.Element | null {
+  ...rest
+}: { offer?: boolean } & PillProps): React.JSX.Element | null {
   const state = useUpdates((s) => s.state)
-  const [open, setOpen] = useState(false)
   if (!state) return null
 
   if (state.status === 'downloading')
     return (
-      <span role="status" className={cn(PILL, 'bg-ink/10 text-muted tabular-nums', className)}>
+      <span role="status" className={cn(PILL, 'bg-ink/10 text-muted tabular-nums', rest.className)}>
         Downloading update… {state.percent}%
       </span>
     )
-  const available = state.status === 'available'
-  if (state.dismissed || !(state.status === 'ready' || (available && offer))) return null
+  const shown = state.status === 'ready' || (state.status === 'available' && offer)
+  return shown && !state.dismissed ? <UpdatePill state={state} {...rest} /> : null
+}
 
+// Apart from the badge, so that its popover starts closed each time it appears: one left open as a
+// download began in Settings would otherwise open by itself once that was done.
+function UpdatePill({
+  state,
+  className,
+  ...position
+}: { state: UpdateState } & PillProps): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const available = state.status === 'available'
   return (
     <Popover open={open} onOpenChange={setOpen} container={document.body}>
       <PopoverTrigger
@@ -122,7 +162,7 @@ export function UpdateBadge({
         <PopoverDescription className="mt-1 text-[12px] text-muted">
           {available
             ? 'Download it now, and it installs when you quit Untai.'
-            : 'It installs when you quit Untai. Restart now to use it straight away.'}
+            : 'It installs when you quit Untai. Update now restarts Untai to install it straight away.'}
         </PopoverDescription>
         <ReleaseNotes version={state.version} />
         <UpdateActions state={state} onDone={() => setOpen(false)} />

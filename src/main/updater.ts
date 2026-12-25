@@ -23,9 +23,10 @@ export interface Updater {
 export interface Updates {
   state(): UpdateProgress
   // Checks, unless a check or download is under way or an update is on offer or ready. Resolves
-  // with the state once the check has finished: up to date, a version available, or failed.
-  check(): Promise<UpdateProgress>
-  // Downloads the available version, at the user's word.
+  // with the state once the check has finished: up to date, a version found, or failed. `asked` when
+  // the user asked for it.
+  check(asked?: boolean): Promise<UpdateProgress>
+  // Downloads the version on offer, if there is one, at the user's word.
   download(): void
   // The user chose Later.
   dismiss(): void
@@ -35,9 +36,11 @@ export interface Updates {
 
 export function createUpdates(options: {
   updater: Updater
+  // Whether a version found is downloaded at once, rather than offered. Asked each time.
+  autoDownload: () => boolean
   onChange: (state: UpdateProgress) => void
 }): Updates {
-  const { updater, onChange } = options
+  const { updater, autoDownload, onChange } = options
   let state: UpdateProgress = {
     status: 'idle',
     version: null,
@@ -45,6 +48,7 @@ export function createUpdates(options: {
     error: null,
     dismissed: false,
     failed: null,
+    asked: false,
     checkedAt: null
   }
   // Those waiting for the check under way.
@@ -54,13 +58,23 @@ export function createUpdates(options: {
     state = { ...state, ...changes }
     onChange(state)
   }
+  const whatFailed = (): UpdateProgress['failed'] => {
+    switch (state.status) {
+      case 'downloading':
+        return 'download'
+      // Nothing is checked for then, so it is the update itself: macOS takes it in only after
+      // 'update-downloaded', and may refuse it.
+      case 'ready':
+        return 'install'
+      // One failure can arrive as several events.
+      case 'error':
+        return state.failed
+      default:
+        return 'check'
+    }
+  }
   const fail = (error: Error): void =>
-    set({
-      status: 'error',
-      version: null,
-      error: error.message,
-      failed: state.status === 'downloading' ? 'download' : 'check'
-    })
+    set({ status: 'error', version: null, error: error.message, failed: whatFailed() })
   // The check is over, however it went.
   const settle = (): void => {
     const resolvers = waiting
@@ -68,8 +82,19 @@ export function createUpdates(options: {
     for (const resolve of resolvers) resolve(state)
   }
 
+  const startDownload = (changes: Partial<UpdateProgress>): void => {
+    set({ ...changes, status: 'downloading', percent: 0, dismissed: false })
+    updater.downloadUpdate().catch((error: Error) => {
+      // Usually the 'error' event has said so already.
+      if (state.status === 'downloading') fail(error)
+    })
+  }
+
   updater.on('update-available', ({ version }) => {
-    set({ status: 'available', version, percent: 0, error: null, checkedAt: Date.now() })
+    const found = { version, error: null, checkedAt: Date.now() }
+    // Never 'available' on the way to a download, or the windows would flash the offer.
+    if (autoDownload()) startDownload(found)
+    else set({ ...found, status: 'available', percent: 0 })
     settle()
   })
   updater.on('update-not-available', () => {
@@ -83,15 +108,14 @@ export function createUpdates(options: {
     set({ status: 'ready', version, percent: 100, dismissed: false })
   })
   updater.on('error', (error) => {
-    // An update already downloaded still installs at quit: a later check failing doesn't lose it.
-    if (state.status === 'ready') return
     fail(error)
     settle()
   })
 
   return {
     state: () => state,
-    check() {
+    check(asked = false) {
+      if (asked && !state.asked) set({ asked })
       // A version already found is still on offer: it isn't looked for again until the next launch.
       if (
         state.status === 'available' ||
@@ -102,7 +126,7 @@ export function createUpdates(options: {
       }
       const done = new Promise<UpdateProgress>((resolve) => waiting.push(resolve))
       if (state.status === 'checking') return done
-      set({ status: 'checking', error: null, failed: null })
+      set({ status: 'checking', error: null, failed: null, asked })
       updater.checkForUpdates().then(
         () => {
           // The library said nothing either way (it skips the check in an unpackaged app).
@@ -118,12 +142,7 @@ export function createUpdates(options: {
       return done
     },
     download() {
-      if (state.status !== 'available') return
-      set({ status: 'downloading', percent: 0, dismissed: false })
-      updater.downloadUpdate().catch((error: Error) => {
-        // Usually the 'error' event has said so already.
-        if (state.status === 'downloading') fail(error)
-      })
+      if (state.status === 'available') startDownload({ asked: true })
     },
     dismiss() {
       if (state.status === 'available' || state.status === 'ready') set({ dismissed: true })

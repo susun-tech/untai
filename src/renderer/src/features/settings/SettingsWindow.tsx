@@ -88,6 +88,17 @@ export function SettingsWindow(): React.JSX.Element {
                 onCheckedChange={(on) => attempt(window.api.updates.allow(on))}
               />
             </Row>
+            <Row
+              as="label"
+              title="Download updates automatically"
+              detail="When a check finds a new version, Untai downloads it and tells you when it is ready. It installs when you quit, or when you choose Update now."
+            >
+              <Switch
+                checked={updates?.downloads === true}
+                disabled={!updates?.supported}
+                onCheckedChange={(on) => attempt(window.api.updates.setDownloads(on))}
+              />
+            </Row>
             {updates && (
               <Row
                 title={`Untai ${updates.current}`}
@@ -158,7 +169,13 @@ function Row({
   )
 }
 
-// Restarting to install is offered in the main window only, which knows of any unsaved text.
+const FAILED = {
+  check: 'check for updates',
+  download: 'download the update',
+  install: 'install the update'
+}
+
+// Update now is offered in the main window only, which knows of any unsaved text.
 function describe({ supported, status, version, error, failed, checkedAt }: UpdateState): string {
   if (!supported) return 'This copy can’t update itself: it isn’t an installed one.'
   switch (status) {
@@ -172,7 +189,7 @@ function describe({ supported, status, version, error, failed, checkedAt }: Upda
       return `${version} is ready, and installs when you quit Untai.`
     case 'error':
       // The library's message can go on into a stack trace.
-      return `Couldn’t ${failed === 'download' ? 'download the update' : 'check for updates'}: ${error?.split('\n')[0]}`
+      return `Couldn’t ${FAILED[failed ?? 'check']}: ${error?.split('\n')[0]}`
     case 'idle':
       return checkedAt === null
         ? 'Not checked since Untai opened.'

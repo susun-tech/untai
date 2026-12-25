@@ -41,7 +41,9 @@ export interface Api {
   }
   updates: {
     state: () => Promise<UpdateState>
-    allow: (automatic: boolean) => Promise<void>
+    // Without `downloads`, that choice stays as it is. Turning it on also downloads a version on offer.
+    allow: (automatic: boolean, downloads?: boolean) => Promise<void>
+    setDownloads: (on: boolean) => Promise<void>
     // How it goes is in the state.
     check: () => Promise<void>
     download: () => Promise<void>

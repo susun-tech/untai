@@ -39,7 +39,8 @@ const api: Api = {
   },
   updates: {
     state: () => invoke('updates:state'),
-    allow: (automatic) => invoke('updates:allow', automatic),
+    allow: (automatic, downloads) => invoke('updates:allow', automatic, downloads),
+    setDownloads: (on) => invoke('updates:setDownloads', on),
     check: () => invoke('updates:check'),
     download: () => invoke('updates:download'),
     install: () => invoke('updates:install'),

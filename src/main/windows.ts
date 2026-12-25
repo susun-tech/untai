@@ -9,6 +9,7 @@ const MAC = process.platform === 'darwin'
 
 let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
+let keptClosed = false
 
 // Shows wherever the page hasn't painted yet, so it matches --canvas in main.css.
 const background = (): string => (nativeTheme.shouldUseDarkColors ? '#1b1c20' : '#f4f4f6')
@@ -46,13 +47,18 @@ function open(options: BrowserWindowConstructorOptions, hash = ''): BrowserWindo
   return window
 }
 
+// From here on none opens, not from the Dock or the menu either: the app is about to restart.
+export function keepWindowsClosed(): void {
+  keptClosed = true
+}
+
 export const hasMainWindow = (): boolean => mainWindow !== null
 
 export const visibleMainWindow = (): BrowserWindow | null =>
   mainWindow?.isVisible() ? mainWindow : null
 
 export function openMainWindow(): void {
-  if (mainWindow) return
+  if (mainWindow || keptClosed) return
   mainWindow = open({ width: 1280, height: 820, minWidth: 860, minHeight: 540 })
   mainWindow.on('closed', () => {
     mainWindow = null
@@ -68,6 +74,7 @@ export function showMainWindow(): void {
 }
 
 export function openSettingsWindow(): void {
+  if (keptClosed) return
   if (settingsWindow) return settingsWindow.show()
   settingsWindow = open(
     {

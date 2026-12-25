@@ -36,11 +36,14 @@ function fake(): {
   }
 }
 
-function start(): ReturnType<typeof fake> & { updates: Updates; changes: UpdateProgress[] } {
+function start(
+  autoDownload: () => boolean = () => false
+): ReturnType<typeof fake> & { updates: Updates; changes: UpdateProgress[] } {
   const f = fake()
   const changes: UpdateProgress[] = []
   const updates = createUpdates({
     updater: f.updater,
+    autoDownload,
     onChange: (state) => changes.push(state)
   })
   return { ...f, updates, changes }
@@ -74,11 +77,74 @@ describe('the updater state', () => {
 
     updates.download()
     expect(downloads()).toBe(1)
-    expect(updates.state()).toMatchObject({ status: 'downloading', version: '1.1.0', percent: 0 })
+    expect(updates.state()).toMatchObject({
+      status: 'downloading',
+      version: '1.1.0',
+      percent: 0,
+      asked: true
+    })
     emit('download-progress', { percent: 40.7 })
     expect(updates.state().percent).toBe(40)
     emit('update-downloaded', { version: '1.1.0' })
     expect(updates.state()).toMatchObject({ status: 'ready', version: '1.1.0', percent: 100 })
+  })
+
+  it('downloads a new version at once when that is on, without offering it first', async () => {
+    const { updates, emit, downloads, changes } = start(() => true)
+    const done = updates.check()
+    emit('update-available', { version: '1.1.0' })
+    // The check is over, though the download isn't.
+    expect(await done).toMatchObject({
+      status: 'downloading',
+      version: '1.1.0',
+      percent: 0,
+      asked: false,
+      checkedAt: expect.any(Number)
+    })
+    updates.download()
+    expect(downloads()).toBe(1)
+    emit('update-downloaded', { version: '1.1.0' })
+    expect(changes.map((s) => s.status)).toEqual(['checking', 'downloading', 'ready'])
+  })
+
+  it('asks whether to download each time a version is found', () => {
+    let on = false
+    const { updates, emit, downloads } = start(() => on)
+    void updates.check()
+    on = true
+    emit('update-available', { version: '1.1.0' })
+    expect(updates.state().status).toBe('downloading')
+    expect(downloads()).toBe(1)
+  })
+
+  it('tries a failed automatic download again at the next check', async () => {
+    const { updates, emit, downloads, failDownload } = start(() => true)
+    void updates.check()
+    emit('update-available', { version: '1.1.0' })
+    emit('error', new Error('offline'))
+    failDownload(new Error('offline'))
+    await Promise.resolve()
+    expect(updates.state()).toMatchObject({ status: 'error', failed: 'download' })
+    void updates.check()
+    emit('update-available', { version: '1.1.0' })
+    expect(updates.state()).toMatchObject({ status: 'downloading', error: null, version: '1.1.0' })
+    expect(downloads()).toBe(2)
+  })
+
+  it('knows what the user asked for from what it did by itself', () => {
+    const { updates, emit } = start(() => true)
+    void updates.check()
+    expect(updates.state().asked).toBe(false)
+    // Asked for while one is under way, whether a check or a download.
+    void updates.check(true)
+    expect(updates.state().asked).toBe(true)
+    emit('error', new Error('offline'))
+    void updates.check()
+    expect(updates.state().asked).toBe(false)
+    emit('update-available', { version: '1.1.0' })
+    expect(updates.state().asked).toBe(false)
+    void updates.check(true)
+    expect(updates.state()).toMatchObject({ status: 'downloading', asked: true })
   })
 
   it('downloads nothing unless a version is on offer', () => {
@@ -168,14 +234,22 @@ describe('the updater state', () => {
     expect(checks()).toBe(1)
   })
 
-  it('keeps a downloaded update when something later fails', () => {
-    const { updates, emit } = start()
+  it('gives up a downloaded update the system refuses, and tries again at the next check', () => {
+    const { updates, emit, checks } = start()
     void updates.check()
     emit('update-available', { version: '1.1.0' })
     updates.download()
     emit('update-downloaded', { version: '1.1.0' })
-    emit('error', new Error('offline'))
-    expect(updates.state()).toMatchObject({ status: 'ready', version: '1.1.0', error: null })
+    // macOS's own updater says so, and then the library's download fails with the same.
+    emit('error', new Error('read-only volume'))
+    emit('error', new Error('read-only volume'))
+    expect(updates.state()).toMatchObject({
+      status: 'error',
+      error: 'read-only volume',
+      failed: 'install'
+    })
+    void updates.check()
+    expect(checks()).toBe(2)
   })
 
   it('ignores progress when nothing is downloading', () => {
