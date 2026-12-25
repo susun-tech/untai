@@ -87,6 +87,12 @@ test('text that starts with a hyphen survives a new bead and a comment', async (
   await t.page.keyboard.press('Escape')
 })
 
+test('Search names the key it has on this system', async () => {
+  await t.page.getByRole('button', { name: 'Search' }).hover()
+  const key = process.platform === 'darwin' ? '⌘K' : 'Ctrl+K'
+  await expect(t.page.getByRole('tooltip')).toContainText(key)
+})
+
 test('the palette finds a bead and opens it', async () => {
   await t.page.keyboard.press('ControlOrMeta+k')
   await t.page.getByRole('combobox', { name: 'Find a bead' }).fill('dewi webhook')

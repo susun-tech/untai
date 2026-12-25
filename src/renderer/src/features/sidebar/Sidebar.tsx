@@ -29,6 +29,7 @@ import {
 } from '@renderer/components/ui-sdk/menu'
 import { SettingsButton } from '@renderer/features/settings/SettingsButton'
 import { UpdateBadge } from '@renderer/features/updates/UpdateBadge'
+import { MAC } from '@renderer/lib/platform'
 import { useWorkspace } from '@renderer/store/workspace'
 import { toast } from '@ui-sdk/react/toast'
 
@@ -71,7 +72,7 @@ export function Sidebar({
       <div className="h-11 shrink-0 app-drag not-frameless:hidden" />
       <div className="flex items-center gap-1 px-2 pb-3 not-frameless:pt-2">
         <ProjectMenu project={project} />
-        <IconButton label="Search" hint="⌘K" onClick={onSearch}>
+        <IconButton label="Search" hint={MAC ? '⌘K' : 'Ctrl+K'} onClick={onSearch}>
           <SearchIcon />
         </IconButton>
         <IconButton label="New bead" hint="C" onClick={onNew}>

@@ -86,20 +86,32 @@ For a Mac with Apple silicon, on macOS 13 or later:
 brew install --cask susun-tech/tap/untai
 ```
 
-Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest). For anything else, build it from source.
+Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest).
 
-Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. Tick **Download updates automatically**, there or in Settings, and new versions download by themselves from then on. A downloaded update installs when you quit, or when you choose **Update now**, which restarts Untai. Turn off **Install updates automatically** in Settings, and only **Update now** installs later ones; on a Mac, one already downloaded may still install when you quit. Untai never restarts by itself. **Change preferences…**, beside every offer, opens these settings. **Check for Updates…** in the Untai menu checks at any time, and Settings turns the automatic checks on or off. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
+For Windows 10 or 11 there is a **preview**, for x64: the `setup.exe` in the [latest release](https://github.com/susun-tech/untai/releases/latest). It isn't signed, so Windows warns before it runs: choose **More info**, then **Run anyway**. A PC with Smart App Control on may not run it at all. See [Status](#status) for what doesn't work yet. For anything else, build Untai from source.
+
+Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. Tick **Download updates automatically**, there or in Settings, and new versions download by themselves from then on. A downloaded update installs when you quit, or when you choose **Update now**, which restarts Untai. Turn off **Install updates automatically** in Settings, and only **Update now** installs later ones; on a Mac, one already downloaded may still install when you quit. Untai never restarts by itself. **Change preferences…**, beside every offer, opens these settings. **Check for Updates…** in the Untai menu (on Windows, in **Help**, once **Alt** shows the menus) checks at any time, and Settings turns the automatic checks on or off. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
 
 Untai also needs:
 
-- `bd` 1.4.0 or newer (`brew install beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. On Windows, those last two are the folders that beads’ own installer, winget and npm use. Set `UNTAI_BD` to use another.
+- `bd` 1.4.0 or newer (`brew install beads`, or on Windows `winget install GasTownHall.Beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. On Windows, those last two are the folders that beads’ own installer, winget and npm use. Set `UNTAI_BD` to use another.
 - A project set up with `bd init`. Untai is tested with bd's embedded database, its default; server mode is untested.
 
 Untai runs your own `bd` for everything and never opens the database itself.
 
 ## Status
 
-Untai is new. It's developed on macOS. Its tests run on Windows too, which has no release yet, and it's untested on Linux.
+Untai is new. It's developed on macOS, and untested on Linux.
+
+On Windows it's a preview: its tests and its installer run on GitHub's Windows machines, but nobody has used it on a real one yet. The keys this page gives with **⌘** take **Ctrl** there. What is known not to work:
+
+- A project kept inside WSL can't be opened.
+- Notes and acceptance criteria can't be saved if they are over about 32,000 characters.
+- Changing thousands of beads at once fails.
+- A project's folder can't be moved or renamed while Untai is open.
+- Some selections and switches are hard to see in a high contrast theme.
+
+If something else doesn't work, please [open an issue](https://github.com/susun-tech/untai/issues).
 
 ## Development
 
