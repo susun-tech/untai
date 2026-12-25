@@ -82,6 +82,8 @@ jobs:
           "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP/bd"
           bd="$(dirname "$(find "$RUNNER_TEMP/bd" -name bd.exe | head -1)")"
           cygpath -w "$bd" >> "$GITHUB_PATH"
+          # bd's folders for syncing are deep: without this, git refuses paths over 260 characters.
+          git config --global core.longpaths true
           git config --global user.name 'Untai Tests'
           git config --global user.email 'tests@untai.invalid'
 
@@ -132,6 +134,8 @@ jobs:
           "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP/bd"
           bd="$(dirname "$(find "$RUNNER_TEMP/bd" -name bd.exe | head -1)")"
           cygpath -w "$bd" >> "$GITHUB_PATH"
+          # bd's folders for syncing are deep: without this, git refuses paths over 260 characters.
+          git config --global core.longpaths true
           git config --global user.name 'Untai Tests'
           git config --global user.email 'tests@untai.invalid'
 
