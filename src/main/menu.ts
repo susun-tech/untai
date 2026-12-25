@@ -44,8 +44,26 @@ export function buildMenu(): void {
         ? { role: 'fileMenu' }
         : { label: 'File', submenu: [settings, separator, { role: 'quit' }] },
       { role: 'editMenu' },
-      { role: 'viewMenu' },
-      { role: 'windowMenu' },
+      {
+        label: 'View',
+        submenu: [
+          { role: 'reload' },
+          { role: 'forceReload' },
+          { role: 'toggleDevTools' },
+          separator,
+          { role: 'resetZoom' },
+          { role: 'zoomIn' },
+          // Its own key is Plus, which takes Shift on most keyboards.
+          { role: 'zoomIn', accelerator: 'CmdOrCtrl+=', visible: false },
+          { role: 'zoomOut' },
+          separator,
+          { role: 'togglefullscreen' }
+        ]
+      },
+      // Electron's own has a Zoom off macOS too, where it does nothing.
+      mac
+        ? { role: 'windowMenu' }
+        : { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] },
       {
         role: 'help',
         submenu: [

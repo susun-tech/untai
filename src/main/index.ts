@@ -6,12 +6,21 @@ import { registerIpc } from './ipc'
 import { buildMenu } from './menu'
 import { applySettings } from './settings'
 import { awaitingSystem, cancelInstall, startUpdates } from './updates'
-import { followTheme, hasMainWindow, openMainWindow } from './windows'
+import { followTheme, hasMainWindow, openMainWindow, showMainWindow } from './windows'
 
-void app.whenReady().then(() => {
+// macOS keeps an app to one copy by itself. A second would run bd in the same project at once, and
+// couldn't keep what is chosen in it: the first has that storage open.
+if (process.platform === 'darwin' || app.requestSingleInstanceLock())
+  void app.whenReady().then(start)
+else app.quit()
+
+function start(): void {
   electronApp.setAppUserModelId('tech.susun.untai')
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon)
-  app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
+  // Blocks reloading and the developer tools in a finished app. It would block zooming too.
+  app.on('browser-window-created', (_, window) =>
+    optimizer.watchWindowShortcuts(window, { zoom: true })
+  )
   applySettings()
   followTheme()
 
@@ -20,7 +29,8 @@ void app.whenReady().then(() => {
   buildMenu()
   openMainWindow()
   app.on('activate', openMainWindow)
-})
+  app.on('second-instance', showMainWindow)
+}
 
 // Quitting would take down a bd that is still writing, and the changes waiting behind it. So it
 // waits for them, and stays open for the page to say so if one fails. Asked again, it offers a way

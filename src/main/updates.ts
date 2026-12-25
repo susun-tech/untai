@@ -179,7 +179,8 @@ export async function checkFromMenu(): Promise<void> {
     await messageBox({
       type: 'error',
       message: 'Untai couldn’t check for updates',
-      detail: error ?? ''
+      // The library's messages can go on into a stack trace.
+      detail: error?.split('\n')[0] ?? ''
     })
 }
 

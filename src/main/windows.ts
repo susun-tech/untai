@@ -2,9 +2,17 @@
 // ends in #settings, or #settings/ and the section it opens on.
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
-import { BrowserWindow, nativeTheme, shell, type BrowserWindowConstructorOptions } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  nativeTheme,
+  shell,
+  type BrowserWindowConstructorOptions,
+  type Event
+} from 'electron'
 import icon from '../../resources/icon.png?asset'
 import type { SettingsSection } from '@shared/types'
+import { isSaving } from './bd'
 
 const MAC = process.platform === 'darwin'
 
@@ -58,9 +66,23 @@ export const hasMainWindow = (): boolean => mainWindow !== null
 export const visibleMainWindow = (): BrowserWindow | null =>
   mainWindow?.isVisible() ? mainWindow : null
 
+// Quits the app in place of what would end it at once while changes are being saved. Quitting waits
+// for them, with the window still there to say so if one fails (index.ts).
+function quitIfSaving(event: Event): void {
+  if (!isSaving()) return
+  event.preventDefault()
+  app.quit()
+}
+
 export function openMainWindow(): void {
   if (mainWindow || keptClosed) return
   mainWindow = open({ width: 1280, height: 820, minWidth: 860, minHeight: 540 })
+  if (!MAC) {
+    mainWindow.on('close', quitIfSaving)
+    // Windows is shutting down, restarting or signing out, which no quit event is sent for. It names
+    // the apps that hold it up, and goes on once they have quit.
+    mainWindow.on('query-session-end', quitIfSaving)
+  }
   mainWindow.on('closed', () => {
     mainWindow = null
     // Off macOS the app quits with its last window, which is never to be this one.
@@ -70,8 +92,9 @@ export function openMainWindow(): void {
 
 // In front of Settings too.
 export function showMainWindow(): void {
-  if (mainWindow) mainWindow.show()
-  else openMainWindow()
+  if (!mainWindow) return openMainWindow()
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
 }
 
 // On `section`, or the one it is on already.

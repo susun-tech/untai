@@ -64,12 +64,6 @@ const bounds = (t: TestApp): Promise<string> =>
     })
   })
 
-test('size', async () => {
-  const t = await launch()
-  console.log(`LOOK size ${await bounds(t)}`)
-  await t.close()
-})
-
 test('look', async () => {
   mkdirSync(OUT, { recursive: true })
   const ledger = new Ledger()
@@ -125,6 +119,19 @@ test('look', async () => {
     await page.waitForTimeout(400)
     shoot('5-columns')
     await page.keyboard.press('Escape')
+
+    const zoom = (): Promise<number> =>
+      t.app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].webContents.getZoomLevel()
+      )
+    const zooms = [await zoom()]
+    for (const keys of ['^-', '^0', '^=', '^+=', '^0']) {
+      press(keys)
+      await page.waitForTimeout(400)
+      zooms.push(await zoom())
+    }
+    say(`Ctrl with -, 0, =, + and 0: zoom ${zooms.join(', ')}`)
+    expect(zooms).toEqual([0, -0.5, 0, 0.5, 1, 0])
 
     press('^k')
     await page.waitForTimeout(600)

@@ -1,9 +1,12 @@
-# Untai's checks and end-to-end tests on Windows.
+# Untai on Windows: its checks and end-to-end tests, pictures of it, and its installer, which is built
+# here, installed, tried, and made to update itself. For a version's tag, the `installer` artifact is
+# what goes on the release (CLAUDE.md).
 name: Windows
 
 on:
   push:
     branches: [windows]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -31,14 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/windows
       - run: pnpm exec prettier --check .
         if: ${{ !cancelled() }}
       - run: pnpm lint
@@ -61,41 +57,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-
-      - name: Install bd
-        env:
-          URL: https://github.com/gastownhall/beads/releases/download
-        run: |
-          file="$RUNNER_TEMP/bd.zip"
-          curl -fsSL --retry 3 -o "$file" "$URL/v$BD_VERSION/beads_${BD_VERSION}_windows_amd64.zip"
-          echo "$BD_SHA256 *$file" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/bd"
-          # Windows' own tar, which opens a zip. Git's shell has no unzip, and its tar can't.
-          "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP/bd"
-          bd="$(dirname "$(find "$RUNNER_TEMP/bd" -name bd.exe | head -1)")"
-          cygpath -w "$bd" >> "$GITHUB_PATH"
-          # bd's folders for syncing are deep: without this, git refuses paths over 260 characters.
-          git config --global core.longpaths true
-          git config --global user.name 'Untai Tests'
-          git config --global user.email 'tests@untai.invalid'
-
-      - run: bd --version
-
-      - run: pnpm exec electron-vite build
-
-      - run: .github/windows/screen.ps1
-        shell: pwsh
-
+      - uses: ./.github/windows
       - run: pnpm exec playwright test --workers=2 --shard=${{ matrix.shard }}/4
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -113,45 +76,75 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-
-      - name: Install bd
-        env:
-          URL: https://github.com/gastownhall/beads/releases/download
-        run: |
-          file="$RUNNER_TEMP/bd.zip"
-          curl -fsSL --retry 3 -o "$file" "$URL/v$BD_VERSION/beads_${BD_VERSION}_windows_amd64.zip"
-          echo "$BD_SHA256 *$file" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/bd"
-          # Windows' own tar, which opens a zip. Git's shell has no unzip, and its tar can't.
-          "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP/bd"
-          bd="$(dirname "$(find "$RUNNER_TEMP/bd" -name bd.exe | head -1)")"
-          cygpath -w "$bd" >> "$GITHUB_PATH"
-          # bd's folders for syncing are deep: without this, git refuses paths over 260 characters.
-          git config --global core.longpaths true
-          git config --global user.name 'Untai Tests'
-          git config --global user.email 'tests@untai.invalid'
-
-      - run: bd --version
-
-      - run: pnpm exec electron-vite build
-
-      - run: pnpm exec playwright test -c .github/windows -g size
-      - run: .github/windows/screen.ps1
-        shell: pwsh
+      - uses: ./.github/windows
       - run: pnpm exec playwright test -c .github/windows
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: look
           path: look
+          if-no-files-found: ignore
+          retention-days: 7
+
+  installer:
+    name: The installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/windows
+
+      - name: Build it
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version."
+            exit 1
+          fi
+          pnpm exec electron-builder --win --publish never
+          cat dist/latest.yml
+          # The updater asks for the name in latest.yml, which must be the file's own.
+          grep -qxF "path: untai-$version-setup.exe" dist/latest.yml
+          mkdir dist/installer
+          mv "dist/untai-$version-setup.exe" "dist/untai-$version-setup.exe.blockmap" dist/latest.yml dist/installer
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: dist/installer
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Install it
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist/installer/*.exe) /S -Wait
+          Get-ChildItem "$env:LOCALAPPDATA/Programs/untai" | Format-Table Name, Length
+
+      - name: Try it, with bd from npm
+        run: |
+          npm install -g "@beads/bd@$BD_VERSION"
+          pnpm release:try release.spec
+          npm uninstall -g @beads/bd
+
+      - name: Try it, with bd from beads' own installer, which isn't on PATH
+        run: |
+          mkdir -p "$LOCALAPPDATA/Programs/bd"
+          cp "$BD_FOLDER/bd.exe" "$LOCALAPPDATA/Programs/bd/"
+          pnpm release:try release.spec
+
+      - name: Build a newer one, and update to it
+        run: |
+          pnpm exec electron-builder --win --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=dist/newer
+          pnpm release:try update-win
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: installer-test-results
+          path: test-results
           if-no-files-found: ignore
           retention-days: 7

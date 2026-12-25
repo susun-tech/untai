@@ -92,14 +92,14 @@ Untai can update itself. The first time you open it, it asks whether it may chec
 
 Untai also needs:
 
-- `bd` 1.4.0 or newer (`brew install beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Set `UNTAI_BD` to use another.
+- `bd` 1.4.0 or newer (`brew install beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. On Windows, those last two are the folders that beads’ own installer, winget and npm use. Set `UNTAI_BD` to use another.
 - A project set up with `bd init`. Untai is tested with bd's embedded database, its default; server mode is untested.
 
 Untai runs your own `bd` for everything and never opens the database itself.
 
 ## Status
 
-Untai is new. It's developed on macOS, and untested on Windows and Linux.
+Untai is new. It's developed on macOS. Its tests run on Windows too, which has no release yet, and it's untested on Linux.
 
 ## Development
 
@@ -115,6 +115,7 @@ pnpm test:e2e      # builds, then drives the app against scratch beads projects,
                    # sight; add --headed to see them
 pnpm screenshots   # retakes this page's pictures
 pnpm build:mac     # a .dmg in dist/, not notarized
+pnpm build:win     # an installer in dist/, not signed; run it on Windows
 pnpm release:mac   # a release's .dmg: signed, notarized, checked and tried
 ```
 

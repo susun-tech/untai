@@ -1,9 +1,7 @@
 // Everything Untai knows about a project comes from running the user's own `bd`. It never opens
 // the Dolt database itself: the schema is bd's, and changes between releases.
 import { execFile } from 'child_process'
-import { accessSync, constants, statSync } from 'fs'
 import { homedir } from 'os'
-import { delimiter, isAbsolute, join } from 'path'
 import type {
   BeadDetail,
   Memory,
@@ -37,37 +35,14 @@ import {
   type FullBead,
   type TextChange
 } from './bdOutput'
+import { SEARCH_PATH, find } from './programs'
 import { inTurn, sharing } from './turns'
 
-// An app started from the Finder gets a bare PATH, without the places bd is usually installed.
-// Only full paths: a relative one would look inside the project, whose files aren't to be run.
-const PATHS = [
-  ...(process.env.PATH ?? '').split(delimiter).filter(isAbsolute),
-  join(homedir(), '.local/bin'),
-  join(homedir(), 'go/bin'),
-  '/opt/homebrew/bin',
-  '/usr/local/bin'
-]
-
 function findBd(): string {
-  const file = process.env.UNTAI_BD || find('bd')
+  const file = process.env.UNTAI_BD || find('bd', '@beads/bd/bin')
   if (!file)
     throw new Error('Untai needs the bd command, and could not find it. Install beads first.')
   return file
-}
-
-function find(command: string): string | undefined {
-  const name = process.platform === 'win32' ? `${command}.exe` : command
-  for (const dir of PATHS) {
-    const file = join(dir, name)
-    try {
-      accessSync(file, constants.X_OK)
-      if (statSync(file).isFile()) return file
-    } catch {
-      // Not in this folder.
-    }
-  }
-  return undefined
 }
 
 interface Output {
@@ -86,7 +61,7 @@ function run(cwd: string, args: string[], timeout: number, input = ''): Promise<
         // Nobody can answer a prompt from git here.
         env: {
           ...process.env,
-          PATH: PATHS.join(delimiter),
+          PATH: SEARCH_PATH,
           NO_COLOR: '1',
           GIT_TERMINAL_PROMPT: '0'
         },

@@ -23,6 +23,15 @@ mac:
     - target: zip
       arch: [arm64]
   artifactName: ${name}-${version}-${arch}.${ext}
+win:
+  # Not signed: Windows warns before the installer runs.
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  # No spaces: GitHub turns them into dots, and the updater would ask for a file that isn't there.
+  artifactName: ${name}-${version}-setup.${ext}
+  uninstallDisplayName: ${productName}
 dmg:
   sign: true
   # release-mac.mts staples the image after its hash is taken, so it stays out of latest-mac.yml:

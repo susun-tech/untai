@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { Ledger, chooseFolder, launch } from './app'
+import { Ledger, chooseFolder, launch, type TestApp } from './app'
 import { standIn } from './standIn'
 
 let ledger: Ledger
@@ -48,3 +49,94 @@ test('a change that fails while quitting keeps the app open to say so', async ()
   await expect(t.page.getByText('disk full').first()).toBeVisible()
   await t.close()
 })
+
+test.describe('off macOS, where closing the window quits', () => {
+  test.skip(process.platform === 'darwin')
+
+  const closeWindow = ({ app }: TestApp): Promise<void> =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+
+  // Its updates wait until they are let go.
+  async function whileSaving(
+    name: string,
+    then: string,
+    run: (t: TestApp, bead: string, letGo: () => void) => Promise<void>
+  ): Promise<void> {
+    const bead = ledger.add(name)
+    const go = join(bin, `${name}-go`).replaceAll('\\', '/')
+    const script = `if [ "$1" = update ]; then until [ -e '${go}' ]; do sleep 0.1; done; ${then}; fi`
+    const t = await launch({ UNTAI_BD: standIn(bin, name, `${script}\nexec bd "$@"`) })
+    try {
+      await chooseFolder(t, ledger.path)
+      await t.page.locator(`[data-bead="${bead}"]`).focus()
+      await t.page.keyboard.press('Shift+ArrowRight')
+      const moved = t.page.getByRole('region', { name: 'In progress' })
+      await expect(moved.locator(`[data-bead="${bead}"]`)).toBeVisible()
+      await run(t, bead, () => writeFileSync(go, ''))
+    } finally {
+      writeFileSync(go, '')
+      await t.close()
+    }
+  }
+
+  test('it stays until the changes are saved, and asks if it is closed again', async () => {
+    await whileSaving('closing', ':', async (t, bead, letGo) => {
+      await t.app.evaluate(({ dialog }) => {
+        const globals = globalThis as { asked?: string }
+        dialog.showMessageBox = (async ({ message }: Electron.MessageBoxOptions) => {
+          globals.asked = message
+          return { response: 0, checkboxChecked: false }
+        }) as typeof dialog.showMessageBox
+      })
+      await closeWindow(t)
+      await closeWindow(t)
+      const asked = (): Promise<string | undefined> =>
+        t.app.evaluate(() => (globalThis as { asked?: string }).asked)
+      await expect.poll(asked).toBe('Untai is still saving your changes.')
+      const gone = t.app.waitForEvent('close')
+      letGo()
+      await gone
+      expect(ledger.get(bead).status).toBe('in_progress')
+    })
+  })
+
+  test('a change that fails as it closes keeps it open to say so', async () => {
+    await whileSaving('failing-close', 'echo "disk full" >&2; exit 1', async (t, _, letGo) => {
+      await closeWindow(t)
+      letGo()
+      await expect(t.page.getByText('disk full').first()).toBeVisible()
+    })
+  })
+
+  test('Windows waits for them before it shuts down', async () => {
+    test.skip(process.platform !== 'win32')
+    await whileSaving('shutdown', ':', async (t, bead, letGo) => {
+      expect(await maySignOut(t)).toBe('answered 0')
+      const gone = t.app.waitForEvent('close')
+      letGo()
+      await gone
+      expect(ledger.get(bead).status).toBe('in_progress')
+    })
+    const idle = await launch()
+    expect(await maySignOut(idle)).toBe('answered 1')
+    await idle.close()
+  })
+})
+
+// Sends the window what Windows does to ask whether it may go on (WM_QUERYENDSESSION). 0 is no.
+async function maySignOut({ app }: TestApp): Promise<string> {
+  const handle = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigUInt64LE().toString()
+  )
+  const script = `$ProgressPreference = 'SilentlyContinue'
+Add-Type -Namespace Untai -Name Windows -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(
+  IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr answer);
+'@
+$answer = [IntPtr]::Zero
+$sent = [Untai.Windows]::SendMessageTimeoutW([IntPtr]${handle}, 0x11, [IntPtr]::Zero, [IntPtr]::Zero, 0, 10000, [ref]$answer)
+if ($sent -eq [IntPtr]::Zero) { 'no answer' } else { "answered $answer" }`
+  const encoded = Buffer.from(script, 'utf16le').toString('base64')
+  const args = ['-NoProfile', '-EncodedCommand', encoded]
+  return execFileSync('powershell', args, { encoding: 'utf8' }).trim()
+}

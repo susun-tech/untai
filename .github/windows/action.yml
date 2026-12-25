@@ -1,0 +1,43 @@
+# What every Windows job starts with: pnpm, Node, the dependencies, bd, and the app's code built.
+name: Set up Untai on Windows
+description: Installs what Untai needs and builds its code
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        version: 12
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+
+    - name: Install bd
+      shell: bash
+      env:
+        URL: https://github.com/gastownhall/beads/releases/download
+      run: |
+        file="$RUNNER_TEMP/bd.zip"
+        curl -fsSL --retry 3 -o "$file" "$URL/v$BD_VERSION/beads_${BD_VERSION}_windows_amd64.zip"
+        echo "$BD_SHA256 *$file" | sha256sum -c -
+        mkdir -p "$RUNNER_TEMP/bd"
+        # Windows' own tar, which opens a zip. Git's shell has no unzip, and its tar can't.
+        "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP/bd"
+        bd="$(cygpath -w "$(dirname "$(find "$RUNNER_TEMP/bd" -name bd.exe | head -1)")")"
+        echo "$bd" >> "$GITHUB_PATH"
+        echo "BD_FOLDER=$bd" >> "$GITHUB_ENV"
+        # bd's folders for syncing are deep: without this, git refuses paths over 260 characters.
+        git config --global core.longpaths true
+        git config --global user.name 'Untai Tests'
+        git config --global user.email 'tests@untai.invalid'
+    - run: bd --version
+      shell: bash
+
+    - run: pnpm exec electron-vite build
+      shell: bash
+    # GitHub's machines start with a screen that Untai's window doesn't fit.
+    - run: .github/windows/screen.ps1
+      shell: pwsh
