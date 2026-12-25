@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { Ledger, chooseFolder, launch, openSettings, pressInMenu, type TestApp } from './app'
+import { standIn } from './standIn'
 
 // An app that may update itself (UNTAI_UPDATES), with nothing reaching the network: the library's
 // calls are replaced, and each test sends its events, as a release found on GitHub would.
@@ -152,10 +153,7 @@ async function makeReady(t: TestApp): Promise<void> {
 
 // A bd that takes two seconds over each update, then does `then`.
 function slowBd(name: string, then: string): string {
-  const file = join(bin, name)
-  const script = `#!/bin/sh\nif [ "$1" = update ]; then sleep 2; ${then}; fi\nexec bd "$@"\n`
-  writeFileSync(file, script, { mode: 0o755 })
-  return file
+  return standIn(bin, name, `if [ "$1" = update ]; then sleep 2; ${then}; fi\nexec bd "$@"`)
 }
 
 test('nothing is checked before the answer, and Yes checks and is kept', async () => {

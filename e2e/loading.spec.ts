@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Ledger, chooseFolder, launch } from './app'
+import { standIn } from './standIn'
 
 let ledger: Ledger
 let bin: string
@@ -22,12 +23,8 @@ test.afterAll(() => {
 
 // A bd that says nothing of a bead until the file `go` is there, then does `then`.
 function heldBd(name: string, go: string, then: string): string {
-  const file = join(bin, name)
   const wait = `until [ -e "${go}" ]; do sleep 0.1; done; ${then}`
-  writeFileSync(file, `#!/bin/sh\nif [ "$1" = show ]; then ${wait}; fi\nexec bd "$@"\n`, {
-    mode: 0o755
-  })
-  return file
+  return standIn(bin, name, `if [ "$1" = show ]; then ${wait}; fi\nexec bd "$@"`)
 }
 
 test('an open bead says it is loading until its texts are there', async () => {

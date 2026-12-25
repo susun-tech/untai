@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Ledger, chooseFolder, launch } from './app'
+import { standIn } from './standIn'
 
 let ledger: Ledger
 let bin: string
@@ -21,15 +22,7 @@ test.afterAll(() => {
 
 // A bd that takes a second over each update, then does `then`.
 function slowBd(name: string, then: string): string {
-  const file = join(bin, name)
-  writeFileSync(
-    file,
-    `#!/bin/sh\nif [ "$1" = update ]; then sleep 1; ${then}; fi\nexec bd "$@"\n`,
-    {
-      mode: 0o755
-    }
-  )
-  return file
+  return standIn(bin, name, `if [ "$1" = update ]; then sleep 1; ${then}; fi\nexec bd "$@"`)
 }
 
 test('quitting waits for the changes still being saved', async () => {
