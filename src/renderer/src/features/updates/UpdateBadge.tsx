@@ -11,6 +11,7 @@ import { Button } from '@renderer/components/ui'
 import { cn } from '@renderer/lib/utils'
 import { notSaved, useUpdates } from '@renderer/store/updates'
 import { useWorkspace } from '@renderer/store/workspace'
+import { afterDownload } from './words'
 
 // For what arrives on its own.
 export const APPEAR =
@@ -33,28 +34,7 @@ export function ReleaseNotes({ version }: { version: string | null }): React.JSX
   )
 }
 
-// Under a question about updates: whether new versions download by themselves.
-export function AutoDownload({
-  checked,
-  onChange
-}: {
-  checked: boolean
-  onChange: (checked: boolean) => void
-}): React.JSX.Element {
-  return (
-    <label className="mt-2 flex items-center gap-1.5 text-[12px]">
-      <input
-        type="checkbox"
-        className="focus-ring size-3.5 accent-accent"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      Download updates automatically
-    </label>
-  )
-}
-
-// Later hides it until the next launch. Ticking the box downloads this version and every later one.
+// Later hides it until the next launch.
 export function UpdateActions({
   state,
   onDone
@@ -66,7 +46,6 @@ export function UpdateActions({
     (s) =>
       Object.values(s.drafts).some((text) => text.trim()) || Object.values(s.edits).some(Boolean)
   )
-  const [always, setAlways] = useState(false)
   const act = (action: () => Promise<void>): void => {
     action().catch(notSaved)
     onDone?.()
@@ -79,22 +58,17 @@ export function UpdateActions({
           You have text you haven’t saved. Quitting or updating loses it.
         </p>
       )}
-      {!ready && <AutoDownload checked={always} onChange={setAlways} />}
       <div className="mt-3 flex justify-end gap-2">
+        <Button className="mr-auto" onClick={() => act(() => window.api.settings.open('updates'))}>
+          Change preferences…
+        </Button>
         <Button onClick={() => act(window.api.updates.later)}>Later</Button>
         {ready ? (
           <Button variant="primary" onClick={() => act(window.api.updates.install)}>
             {unsaved ? 'Update anyway' : 'Update now'}
           </Button>
         ) : (
-          <Button
-            variant="primary"
-            onClick={() =>
-              act(() =>
-                always ? window.api.updates.setDownloads(true) : window.api.updates.download()
-              )
-            }
-          >
+          <Button variant="primary" onClick={() => act(window.api.updates.download)}>
             Download
           </Button>
         )}
@@ -154,15 +128,17 @@ function UpdatePill({
       <PopoverContent
         {...position}
         sideOffset={6}
-        className="w-72 rounded-[8px] border-0 bg-surface p-3 text-ink shadow-md ring-1 ring-line outline-none app-no-drag"
+        className="w-100 rounded-[8px] border-0 bg-surface p-3 text-ink shadow-md ring-1 ring-line outline-none app-no-drag"
       >
         <PopoverTitle className="font-semibold">
           Untai {state.version} is {available ? 'available' : 'ready to install'}
         </PopoverTitle>
         <PopoverDescription className="mt-1 text-[12px] text-muted">
           {available
-            ? 'Download it now, and it installs when you quit Untai.'
-            : 'It installs when you quit Untai. Update now restarts Untai to install it straight away.'}
+            ? afterDownload(state)
+            : state.installsOnQuit
+              ? 'It installs when you quit Untai. Update now restarts Untai to install it straight away.'
+              : 'Update now restarts Untai to install it. Until then, you stay on this version.'}
         </PopoverDescription>
         <ReleaseNotes version={state.version} />
         <UpdateActions state={state} onDone={() => setOpen(false)} />

@@ -35,12 +35,15 @@ const api: Api = {
   },
   settings: {
     get: () => invoke('settings:get'),
-    setTheme: (theme) => invoke('settings:setTheme', theme)
+    setTheme: (theme) => invoke('settings:setTheme', theme),
+    open: (section) => invoke('settings:open', section),
+    onSection: (listener) => listen('settings:section', listener)
   },
   updates: {
     state: () => invoke('updates:state'),
     allow: (automatic, downloads) => invoke('updates:allow', automatic, downloads),
     setDownloads: (on) => invoke('updates:setDownloads', on),
+    setInstalls: (on) => invoke('updates:setInstalls', on),
     check: () => invoke('updates:check'),
     download: () => invoke('updates:download'),
     install: () => invoke('updates:install'),

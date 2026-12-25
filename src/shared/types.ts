@@ -114,11 +114,13 @@ export interface ChangedBead {
 export type Unsent =
   { status: 'compared'; beads: ChangedBead[] } | { status: 'no-remote' | 'never' }
 
-// Where the app's updater is. A version is there while one is available, downloading or ready.
+// Where the app's updater is. A version is there while one is available, downloading, ready or
+// being prepared.
 export interface UpdateProgress {
   // An available one waits for the user to choose Download, unless updates download by themselves; a
-  // ready one installs at quit.
-  status: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'
+  // ready one for Update now or, with `installsOnQuit`, the app's next quit. `preparing` is from
+  // Update now until the app quits: macOS may still be taking the update in, or changes be saving.
+  status: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'preparing' | 'error'
   version: string | null
   percent: number
   error: string | null
@@ -126,10 +128,13 @@ export interface UpdateProgress {
   dismissed: boolean
   // What went wrong, when the status is `error`. `install` is a downloaded update the system refused.
   failed: 'check' | 'download' | 'install' | null
-  // The user asked for the check or the download, so its failing is said.
+  // The user asked for the check, the download or the install, so its failing is said.
   asked: boolean
   // When a check last had an answer, since the app opened.
   checkedAt: number | null
+  // Whether a downloaded update installs when the app quits: `installs`, but for one macOS already
+  // has, which installs then whatever is chosen since.
+  installsOnQuit: boolean
 }
 
 export interface UpdateState extends UpdateProgress {
@@ -141,6 +146,8 @@ export interface UpdateState extends UpdateProgress {
   // Whether a version found downloads by itself. Off until the user turns it on: a yes to checking
   // was given on the promise that nothing downloads until they say so.
   downloads: boolean
+  // Whether a downloaded update installs when the app quits. Off, only Update now installs it.
+  installs: boolean
 }
 
 export const THEMES = ['system', 'light', 'dark'] as const
@@ -149,6 +156,9 @@ export type Theme = (typeof THEMES)[number]
 export interface Settings {
   theme: Theme
 }
+
+export const SETTINGS_SECTIONS = ['appearance', 'updates'] as const
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 export type LongText = 'description' | 'acceptance_criteria' | 'design' | 'notes'
 

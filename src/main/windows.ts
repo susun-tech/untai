@@ -1,9 +1,10 @@
 // The app's windows: the main one, and Settings. Both load the same page; the Settings window's URL
-// ends in #settings.
+// ends in #settings, or #settings/ and the section it opens on.
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { BrowserWindow, nativeTheme, shell, type BrowserWindowConstructorOptions } from 'electron'
 import icon from '../../resources/icon.png?asset'
+import type { SettingsSection } from '@shared/types'
 
 const MAC = process.platform === 'darwin'
 
@@ -73,20 +74,24 @@ export function showMainWindow(): void {
   else openMainWindow()
 }
 
-export function openSettingsWindow(): void {
+// On `section`, or the one it is on already.
+export function openSettingsWindow(section?: SettingsSection): void {
   if (keptClosed) return
-  if (settingsWindow) return settingsWindow.show()
+  if (settingsWindow) {
+    if (section) settingsWindow.webContents.send('settings:section', section)
+    return settingsWindow.show()
+  }
   settingsWindow = open(
     {
       width: 640,
-      height: 400,
+      height: 460,
       resizable: false,
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
       title: 'Settings'
     },
-    'settings'
+    section ? `settings/${section}` : 'settings'
   )
   settingsWindow.on('closed', () => {
     settingsWindow = null

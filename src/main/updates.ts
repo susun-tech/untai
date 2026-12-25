@@ -2,49 +2,70 @@
 // electron-builder.yml), behind the state in updater.ts. Only a packaged build updates itself. It
 // checks once the user has said it may, or asks: Check for Updates… in the menu, or Check now in
 // Settings. A new version is offered and downloads when the user chooses to, or by itself if they
-// have turned that on. It installs when the app quits, which it never does unasked.
+// have turned that on. It installs when the app quits, or only at Update now if they have turned
+// that off. The app never quits unasked.
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { app, BrowserWindow, dialog, type MessageBoxOptions } from 'electron'
+import {
+  app,
+  autoUpdater as systemUpdater,
+  BrowserWindow,
+  dialog,
+  type MessageBoxOptions
+} from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { UpdateState } from '@shared/types'
+import { saved } from './bd'
 import { createUpdates, type Updates } from './updater'
-import { keepWindowsClosed, visibleMainWindow } from './windows'
+import {
+  hasMainWindow,
+  keepWindowsClosed,
+  openMainWindow,
+  showMainWindow,
+  visibleMainWindow
+} from './windows'
 
 // UNTAI_UPDATES=1 turns it on in an unpackaged app, for the end-to-end tests, which stand in for
 // the library's checks.
 const SUPPORTED = app.isPackaged || process.env['UNTAI_UPDATES'] === '1'
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+const MAC = process.platform === 'darwin'
 
 let updates: Updates | null = null
-let choices: Pick<UpdateState, 'automatic' | 'downloads'> = { automatic: null, downloads: false }
+type Choices = Pick<UpdateState, 'automatic' | 'downloads' | 'installs'>
+const DEFAULTS: Choices = { automatic: null, downloads: false, installs: true }
+let choices = DEFAULTS
 // The app is quitting to install the update, at the user's word.
 let installing = false
-// The library has been told to install it, once macOS has taken it in.
+// Update now was pressed, and nothing has come of it yet.
+let preparing = false
+// The library has been told to install it.
 let handedOver = false
 
 const file = (): string => join(app.getPath('userData'), 'updates.json')
 
-function readChoices(): typeof choices {
+function readChoices(): Choices {
   try {
-    const { automatic, downloads } = JSON.parse(readFileSync(file(), 'utf8')) as Record<
+    const { automatic, downloads, installs } = JSON.parse(readFileSync(file(), 'utf8')) as Record<
       string,
       unknown
     >
     return {
       automatic: typeof automatic === 'boolean' ? automatic : null,
-      downloads: downloads === true
+      downloads: downloads === true,
+      installs: installs !== false
     }
   } catch {
     if (existsSync(file())) console.error(`Couldn’t read ${file()}`)
-    return { automatic: null, downloads: false }
+    return DEFAULTS
   }
 }
 
-function choose(changes: Partial<typeof choices>): void {
+function choose(changes: Partial<Choices>): void {
   const chosen = { ...choices, ...changes }
   writeFileSync(file(), JSON.stringify(chosen))
   choices = chosen
+  updates?.choicesChanged()
   send()
   // Turning downloads on fetches a version already on offer.
   if (choices.downloads) updates?.download()
@@ -59,7 +80,8 @@ export function updateState(): UpdateState {
     dismissed: false,
     failed: null,
     asked: false,
-    checkedAt: null
+    checkedAt: null,
+    installsOnQuit: false
   }
   return { ...progress, current: app.getVersion(), supported: SUPPORTED, ...choices }
 }
@@ -79,19 +101,42 @@ export function startUpdates(): void {
   choices = readChoices()
   // createUpdates starts the downloads, so that the choice is read when a version is found.
   autoUpdater.autoDownload = false
-  autoUpdater.autoInstallOnAppQuit = true
-  updates = createUpdates({
+  // On macOS the library would give each download to the system at once, which installs it at the
+  // next quit whatever is chosen after. createUpdates does that instead (`handOver`), when it may.
+  // Elsewhere the library installs as the app quits, but only if this was on when the update was
+  // downloaded, so it stays on until then ('quit').
+  autoUpdater.autoInstallOnAppQuit = !MAC
+  const started = createUpdates({
     updater: {
       checkForUpdates: () => autoUpdater.checkForUpdates(),
       downloadUpdate: () => autoUpdater.downloadUpdate(),
       on: (event, listener) => autoUpdater.on(event, listener as never)
     },
     autoDownload: () => choices.downloads,
-    onChange: ({ status }) => {
+    autoInstall: () => choices.installs,
+    // The library has told the system where the update is by the time it says it has downloaded.
+    handOver: MAC ? () => systemUpdater.checkForUpdates() : null,
+    // The usual way, which waits for the changes still being saved, and installs after that.
+    quit: () => {
+      installing = true
+      app.quit()
+    },
+    onChange: ({ status, error }) => {
       send()
-      if (handedOver && status === 'error') void restartWithout()
+      const failed = preparing && status === 'error'
+      preparing = status === 'preparing'
+      if (!failed) return
+      if (handedOver) void restartWithout()
+      // Closed while macOS took the update in. Otherwise the main window says so.
+      else if (!installing && !hasMainWindow()) {
+        openMainWindow()
+        void sayNotInstalled(error)
+      }
     }
   })
+  updates = started
+  // The library listens too, and first, so it knows by now that the system has the update.
+  if (MAC) systemUpdater.on('update-downloaded', () => started.taken())
   checkIfAllowed()
   setInterval(checkIfAllowed, CHECK_EVERY_MS)
 }
@@ -102,6 +147,8 @@ export function allowChecks(automatic: boolean, downloads = choices.downloads): 
 }
 
 export const setDownloads = (downloads: boolean): void => choose({ downloads })
+
+export const setInstalls = (installs: boolean): void => choose({ installs })
 
 function messageBox(options: MessageBoxOptions): Promise<unknown> {
   // Not on Settings, which the main window may be about to cover.
@@ -136,9 +183,11 @@ export async function checkFromMenu(): Promise<void> {
     })
 }
 
-// Check now in the Settings window, which shows how it goes.
+// Check now in the Settings window, which shows how it goes. For an update that is ready it is Show
+// update, since the main window has what to do about it.
 export function checkNow(): void {
   updates?.reveal()
+  if (updates?.state().status === 'ready') return showMainWindow()
   void updates?.check(true)
 }
 
@@ -146,41 +195,55 @@ export const downloadUpdate = (): void => updates?.download()
 
 export const dismissUpdate = (): void => updates?.dismiss()
 
-// Quits the usual way, which waits for the changes still being saved, and installs after that.
 export function installUpdate(): void {
-  if (updates?.state().status !== 'ready') return
-  installing = true
-  app.quit()
+  updates?.install()
+  // A change that fails to save stops it, also while macOS is still taking the update in.
+  void saved().then((worked) => {
+    if (!worked && hasMainWindow()) cancelInstall()
+  })
 }
 
-// The app stayed open instead.
+// Update now waits for macOS, and quits the app after that.
+export const awaitingSystem = (): boolean => preparing && !installing
+
+// The app stays open instead.
 export function cancelInstall(): void {
   installing = false
+  updates?.stay()
 }
+
+// Before the library's own listener, which installs then.
+app.on('quit', () => {
+  if (updates && !MAC) autoUpdater.autoInstallOnAppQuit = choices.installs
+})
 
 app.on('will-quit', (event) => {
   if (!installing) return
   installing = false
   // The library quits the app itself once the installer is under way, and starts the new version.
   event.preventDefault()
-  // macOS may still be taking the update in, and whatever was typed meanwhile would be lost.
+  // Whatever was typed in one before the app goes would be lost.
   keepWindowsClosed()
   // It can fail while the app waits for changes to be saved.
-  if (updates?.state().status !== 'ready') return void restartWithout()
+  if (updates?.state().status !== 'preparing') return void restartWithout()
   handedOver = true
   autoUpdater.quitAndInstall()
 })
 
-// macOS refused the update after the windows had closed to install it. The user asked for a restart,
-// so they get one, of this version. Only opening a window again wouldn't do: the library would still
-// be waiting to install, and would restart the app unasked once a later download worked.
+// The update failed after the windows had closed to install it: a deb's password prompt was
+// dismissed, say. The user asked for a restart, so they get one, of this version.
 async function restartWithout(): Promise<void> {
   handedOver = false
-  await messageBox({
-    type: 'error',
-    message: 'Untai couldn’t install the update',
-    detail: `${updates?.state().error ?? ''}\n\nUntai will open again as it was.`.trim()
-  })
+  await sayNotInstalled(
+    `${updates?.state().error ?? ''}\n\nUntai will open again as it was.`.trim()
+  )
   app.relaunch()
   app.exit()
 }
+
+const sayNotInstalled = (detail: string | null): Promise<unknown> =>
+  messageBox({
+    type: 'error',
+    message: 'Untai couldn’t install the update',
+    detail: detail ?? ''
+  })

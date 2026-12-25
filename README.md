@@ -86,7 +86,7 @@ brew install --cask susun-tech/tap/untai
 
 Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest). For anything else, build it from source.
 
-Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. Tick **Download updates automatically**, there or in Settings, and new versions download by themselves from then on. A downloaded update installs when you quit, or when you choose **Update now**, which restarts Untai; it never restarts by itself. **Check for Updates…** in the Untai menu checks at any time, and Settings turns the automatic checks on or off. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
+Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. Tick **Download updates automatically**, there or in Settings, and new versions download by themselves from then on. A downloaded update installs when you quit, or when you choose **Update now**, which restarts Untai. Turn off **Install updates automatically** in Settings, and only **Update now** installs later ones; on a Mac, one already downloaded may still install when you quit. Untai never restarts by itself. **Change preferences…**, beside every offer, opens these settings. **Check for Updates…** in the Untai menu checks at any time, and Settings turns the automatic checks on or off. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
 
 Untai also needs:
 

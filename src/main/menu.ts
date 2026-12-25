@@ -10,7 +10,7 @@ export function buildMenu(): void {
   const settings: MenuItemConstructorOptions = {
     label: 'Settings…',
     accelerator: 'CmdOrCtrl+,',
-    click: openSettingsWindow
+    click: () => openSettingsWindow()
   }
   const updates: MenuItemConstructorOptions = {
     label: 'Check for Updates…',

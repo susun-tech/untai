@@ -1,4 +1,11 @@
-import { THEMES, type Settings, type Theme, type UpdateState } from '@shared/types'
+import {
+  SETTINGS_SECTIONS,
+  THEMES,
+  type Settings,
+  type SettingsSection,
+  type Theme,
+  type UpdateState
+} from '@shared/types'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@renderer/components/ui'
 import {
@@ -21,12 +28,18 @@ const THEME_NAMES: Record<Theme, string> = {
   dark: 'Dark'
 }
 
+// The one the window was opened on, from its URL.
+const openedOn = (): SettingsSection =>
+  SETTINGS_SECTIONS.find((one) => location.hash === `#settings/${one}`) ?? 'appearance'
+
 // The Settings window's page, as in Susun: sections down the left, and a change applies at once.
 export function SettingsWindow(): React.JSX.Element {
+  const [section, setSection] = useState(openedOn)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const updates = useUpdates((s) => s.state)
-  const busy = updates !== null && updates.status !== 'idle' && updates.status !== 'error'
+  const ready = updates?.status === 'ready'
+  const busy = updates !== null && !['idle', 'error', 'ready'].includes(updates.status)
 
   const attempt = (action: Promise<unknown>): void => {
     setError(null)
@@ -36,6 +49,7 @@ export function SettingsWindow(): React.JSX.Element {
   useEffect(() => {
     document.title = 'Settings'
     window.api.settings.get().then(setSettings, (cause: Error) => setError(cause.message))
+    return window.api.settings.onSection(setSection)
   }, [])
 
   return (
@@ -43,7 +57,12 @@ export function SettingsWindow(): React.JSX.Element {
       <h1 className="hidden h-11 shrink-0 items-center justify-center font-semibold app-drag frameless:flex">
         Settings
       </h1>
-      <Tabs orientation="vertical" defaultValue="appearance" className="flex min-h-0 flex-1">
+      <Tabs
+        orientation="vertical"
+        value={section}
+        onValueChange={(value) => setSection(value as SettingsSection)}
+        className="flex min-h-0 flex-1"
+      >
         <nav className="w-44 shrink-0 border-r border-line px-2 pt-1 pb-3">
           <TabsList aria-label="Sections">
             <TabsTab value="appearance">Appearance</TabsTab>
@@ -91,12 +110,23 @@ export function SettingsWindow(): React.JSX.Element {
             <Row
               as="label"
               title="Download updates automatically"
-              detail="When a check finds a new version, Untai downloads it and tells you when it is ready. It installs when you quit, or when you choose Update now."
+              detail="When a check finds a new version, Untai downloads it and tells you when it is ready. Off, it asks you first."
             >
               <Switch
                 checked={updates?.downloads === true}
                 disabled={!updates?.supported}
                 onCheckedChange={(on) => attempt(window.api.updates.setDownloads(on))}
+              />
+            </Row>
+            <Row
+              as="label"
+              title="Install updates automatically"
+              detail="A downloaded update installs when you quit Untai. Off, it installs only when you choose Update now. Untai never restarts by itself."
+            >
+              <Switch
+                checked={updates?.installs === true}
+                disabled={!updates?.supported}
+                onCheckedChange={(on) => attempt(window.api.updates.setInstalls(on))}
               />
             </Row>
             {updates && (
@@ -130,7 +160,7 @@ export function SettingsWindow(): React.JSX.Element {
                     className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
                     onClick={() => !busy && attempt(window.api.updates.check())}
                   >
-                    Check now
+                    {ready ? 'Show update' : 'Check now'}
                   </Button>
                 )}
               </Row>
@@ -176,7 +206,8 @@ const FAILED = {
 }
 
 // Update now is offered in the main window only, which knows of any unsaved text.
-function describe({ supported, status, version, error, failed, checkedAt }: UpdateState): string {
+function describe(updates: UpdateState): string {
+  const { supported, status, version, error, failed, checkedAt, installs, installsOnQuit } = updates
   if (!supported) return 'This copy can’t update itself: it isn’t an installed one.'
   switch (status) {
     case 'checking':
@@ -186,7 +217,12 @@ function describe({ supported, status, version, error, failed, checkedAt }: Upda
     case 'downloading':
       return `Downloading ${version}…`
     case 'ready':
-      return `${version} is ready, and installs when you quit Untai.`
+      if (!installsOnQuit) return `${version} is ready to install.`
+      return installs
+        ? `${version} is ready, and installs when you quit Untai.`
+        : `${version} still installs when you quit Untai: macOS already has it. Later ones will wait for you.`
+    case 'preparing':
+      return `Preparing ${version}. Untai restarts when it is ready.`
     case 'error':
       // The library's message can go on into a stack trace.
       return `Couldn’t ${FAILED[failed ?? 'check']}: ${error?.split('\n')[0]}`

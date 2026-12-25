@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -10,10 +10,18 @@ interface FakeUpdater {
   checkForUpdates: () => Promise<unknown>
   downloadUpdate: () => Promise<unknown>
   quitAndInstall: () => void
+  autoInstallOnAppQuit: boolean
   emit: (event: string, value: unknown) => void
 }
-type Calls = Record<'checks' | 'downloads' | 'installs', number>
-type Globals = typeof globalThis & { updater: FakeUpdater; calls: Calls; answers: string[] }
+// `handOvers`: how often a download was given to macOS's own updater, which takes it in at once
+// unless `systemWaits`.
+type Calls = Record<'checks' | 'downloads' | 'installs' | 'handOvers' | 'quits', number>
+type Globals = typeof globalThis & {
+  updater: FakeUpdater
+  calls: Calls
+  systemWaits: boolean
+  answers: string[]
+}
 
 let ledger: Ledger
 let bead: string
@@ -35,7 +43,7 @@ async function launchUpdatable(
   files: Record<string, string> = {}
 ): Promise<TestApp> {
   const t = await launch({ UNTAI_UPDATES: '1', ...env }, files)
-  await t.app.evaluate(({ app }) => {
+  await t.app.evaluate(({ app, autoUpdater: system }) => {
     // The copy of the library that the main process has loaded.
     const { createRequire } = process.mainModule!.require(
       'node:module'
@@ -44,7 +52,18 @@ async function launchUpdatable(
       'electron-updater'
     ) as { autoUpdater: FakeUpdater }
     const globals = globalThis as Globals
-    const calls = (globals.calls = { checks: 0, downloads: 0, installs: 0 })
+    const calls = (globals.calls = {
+      checks: 0,
+      downloads: 0,
+      installs: 0,
+      handOvers: 0,
+      quits: 0
+    })
+    app.on('before-quit', () => calls.quits++)
+    system.checkForUpdates = () => {
+      calls.handOvers++
+      if (!globals.systemWaits) system.emit('update-downloaded')
+    }
     globals.updater = autoUpdater
     autoUpdater.checkForUpdates = () => {
       calls.checks++
@@ -66,6 +85,14 @@ const emit = (t: TestApp, event: string, value: unknown): Promise<void> =>
     (_electron, [name, info]) => (globalThis as Globals).updater.emit(name as string, info),
     [event, value]
   )
+
+// macOS takes its time over an update from here on, until `taken`.
+const systemWaits = (t: TestApp): Promise<void> =>
+  t.app.evaluate(() => {
+    ;(globalThis as Globals).systemWaits = true
+  })
+const taken = (t: TestApp): Promise<void> =>
+  t.app.evaluate(({ autoUpdater }) => void autoUpdater.emit('update-downloaded'))
 
 const calls = (t: TestApp): Promise<Calls> => t.app.evaluate(() => (globalThis as Globals).calls)
 
@@ -106,6 +133,8 @@ const REFUSED = [
 ]
 
 const DOWNLOADS = /^Download updates automatically/
+const INSTALLS = /^Install updates automatically/
+const preparing = (t: TestApp): Locator => t.page.getByRole('dialog', { name: 'Preparing update…' })
 const downloading = (t: TestApp): Locator =>
   t.page.getByRole('status').filter({ hasText: 'Downloading update…' })
 const question = (t: TestApp): Locator =>
@@ -321,7 +350,7 @@ test('ticked in the question, a new version downloads by itself, and only what w
   await question(t).getByRole('checkbox', { name: DOWNLOADS }).check()
   await question(t).getByRole('button', { name: 'Yes' }).click()
   await expect(question(t)).toHaveCount(0)
-  expect(await kept(t)).toEqual({ automatic: true, downloads: true })
+  expect(await kept(t)).toEqual({ automatic: true, downloads: true, installs: true })
   await expect.poll(async () => (await calls(t)).checks).toBe(1)
 
   await emit(t, 'update-available', { version: '9.9.9' })
@@ -352,25 +381,60 @@ test('ticked in the question, a new version downloads by itself, and only what w
   await t.close()
 })
 
-test('the box beside Download fetches this version and turns the rest on', async () => {
+test('a no in the question leaves its box out of it', async () => {
   const t = await launchUpdatable()
   await question(t).getByRole('checkbox', { name: DOWNLOADS }).check()
-  // A no to checking is a no to this too.
   await question(t).getByRole('button', { name: 'No' }).click()
   await expect(question(t)).toHaveCount(0)
-  expect(await kept(t)).toEqual({ automatic: false, downloads: false })
+  expect(await kept(t)).toEqual({ automatic: false, downloads: false, installs: true })
+  await t.close()
+})
 
-  await pressInMenu(t, 'Check for Updates…')
+test('Change preferences… opens Settings on Updates, and the texts follow the choice to install', async () => {
+  const t = await launchUpdatable()
+  // On macOS the library mustn't give a download to the system by itself.
+  expect(await t.app.evaluate(() => (globalThis as Globals).updater.autoInstallOnAppQuit)).toBe(
+    process.platform !== 'darwin'
+  )
+  await question(t).getByRole('button', { name: 'Yes' }).click()
   await emit(t, 'update-available', { version: '9.9.9' })
   const offer = t.page.getByRole('region', { name: 'Untai 9.9.9 is available' })
-  const box = offer.getByRole('checkbox', { name: DOWNLOADS })
-  await expect(box).not.toBeChecked()
-  await box.check()
-  expect((await calls(t)).downloads).toBe(0)
+  await expect(offer.getByText(/it installs when you quit Untai/)).toBeVisible()
+  const opened = t.app.waitForEvent('window')
+  await offer.getByRole('button', { name: 'Change preferences…' }).click()
+  const settings = await opened
+  const tab = settings.getByRole('tab', { name: 'Updates' })
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  const installs = settings.getByRole('switch', { name: INSTALLS })
+  await expect(installs).toBeChecked()
+  await expect(settings.getByRole('switch', { name: DOWNLOADS })).not.toBeChecked()
+
+  await installs.click()
+  await expect(installs).not.toBeChecked()
+  expect(await kept(t)).toEqual({ automatic: true, downloads: false, installs: false })
+  await expect(offer.getByText(/choose Update now when you want it installed/)).toBeVisible()
   await offer.getByRole('button', { name: 'Download' }).click()
-  await expect(downloading(t)).toBeVisible()
-  expect((await calls(t)).downloads).toBe(1)
-  expect(await kept(t)).toEqual({ automatic: false, downloads: true })
+  await emit(t, 'update-downloaded', { version: '9.9.9' })
+  await expect(settings.getByText('9.9.9 is ready to install.')).toBeVisible()
+  // Put off, it is still within reach.
+  await pill(t, 'Update ready').click()
+  await t.page.getByRole('button', { name: 'Later' }).click()
+  await expect(pill(t, 'Update ready')).toHaveCount(0)
+  await settings.getByRole('button', { name: 'Show update' }).click()
+  await expect(pill(t, 'Update ready')).toBeVisible()
+  // macOS would install it at quit.
+  expect((await calls(t)).handOvers).toBe(0)
+
+  // Settings is open already, on another section.
+  await settings.getByRole('tab', { name: 'Appearance' }).click()
+  await expect(tab).toHaveAttribute('aria-selected', 'false')
+  await pill(t, 'Update ready').click()
+  const ready = t.page.getByRole('dialog', { name: 'Untai 9.9.9 is ready to install' })
+  await expect(ready.getByText(/Until then, you stay on this version/)).toBeVisible()
+  await ready.getByRole('button', { name: 'Change preferences…' }).click()
+  await expect(ready).toHaveCount(0)
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(pill(t, 'Update ready')).toBeVisible()
   await t.close()
 })
 
@@ -384,7 +448,7 @@ test('Settings’ switch shows in the question, and downloads what is on offer w
   await expect(box).toBeChecked()
   await question(t).getByRole('button', { name: 'Yes' }).click()
   await expect(question(t)).toHaveCount(0)
-  expect(await kept(t)).toEqual({ automatic: true, downloads: true })
+  expect(await kept(t)).toEqual({ automatic: true, downloads: true, installs: true })
 
   await downloads.click()
   await expect(downloads).not.toBeChecked()
@@ -409,7 +473,7 @@ test('an update refused once the windows have closed says so, and opens Untai ag
   await pill(t, 'Update ready').click()
   await t.page.getByRole('button', { name: 'Update now' }).click()
   await expect.poll(async () => (await calls(t)).installs).toBe(1)
-  // Until macOS has answered, a click on the Dock opens no window to type in.
+  // Until the app goes, a click on the Dock opens no window to type in.
   const windows = await t.app.evaluate(({ app, BrowserWindow }) => {
     app.emit('activate')
     return BrowserWindow.getAllWindows().length
@@ -438,6 +502,130 @@ test('an update refused while changes are being saved waits for them, then opens
   expect((await calls(t)).installs).toBe(0)
   expect(ledger.get(other).status).toBe('in_progress')
   await t.close()
+})
+
+test.describe('while macOS takes the update in', () => {
+  test.skip(process.platform !== 'darwin', 'Only macOS is given the update first.')
+
+  test('it is given once installing at quit is turned on, and can’t be taken back', async () => {
+    const t = await launchUpdatable({}, { 'updates.json': '{"automatic":false,"installs":false}' })
+    await chooseFolder(t, ledger.path)
+    await makeReady(t)
+    const settings = await openUpdates(t)
+    const installs = settings.getByRole('switch', { name: INSTALLS })
+    await expect(installs).not.toBeChecked()
+    expect((await calls(t)).handOvers).toBe(0)
+    await installs.click()
+    await expect(settings.getByRole('status')).toHaveText(
+      '9.9.9 is ready, and installs when you quit Untai.'
+    )
+    expect((await calls(t)).handOvers).toBe(1)
+    await installs.click()
+    await expect(settings.getByRole('status')).toHaveText(/^9\.9\.9 still installs when you quit/)
+    await t.close()
+  })
+
+  test('Update now keeps the page from being typed in, and quits once macOS has it', async () => {
+    const t = await launchUpdatable()
+    const { page } = t
+    await chooseFolder(t, ledger.path)
+    await systemWaits(t)
+    await makeReady(t)
+    await page.locator(`[data-bead="${bead}"]`).click()
+    await pill(t, 'Update ready').click()
+    await page.getByRole('button', { name: 'Update now' }).click()
+    await expect(preparing(t)).toBeVisible()
+    expect(await calls(t)).toMatchObject({ handOvers: 1, installs: 0 })
+    for (const key of ['Escape', 'Escape', 'c', 'ControlOrMeta+k']) await page.keyboard.press(key)
+    await expect(preparing(t)).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await expect(page.getByRole('textbox')).toHaveCount(0)
+    await taken(t)
+    await expect.poll(async () => (await calls(t)).installs).toBe(1)
+    await t.close()
+  })
+
+  test('an update refused after Update now leaves Untai open, and says why', async () => {
+    const t = await launchUpdatable()
+    await chooseFolder(t, ledger.path)
+    await systemWaits(t)
+    await makeReady(t)
+    await pill(t, 'Update ready').click()
+    await t.page.getByRole('button', { name: 'Update now' }).click()
+    await expect(preparing(t)).toBeVisible()
+    await emit(t, 'error', new Error('read-only volume'))
+    await expect(preparing(t)).toHaveCount(0)
+    await expect(t.page.getByText('Couldn’t install the update')).toBeVisible()
+    await expect(t.page.getByText('read-only volume')).toBeVisible()
+    await taken(t)
+    expect((await calls(t)).quits).toBe(0)
+    await t.close()
+  })
+
+  test('with its window closed meanwhile, a refusal opens Untai again and says why', async () => {
+    const t = await launchUpdatable()
+    await chooseFolder(t, ledger.path)
+    await systemWaits(t)
+    await makeReady(t)
+    await noteRestart(t)
+    await pill(t, 'Update ready').click()
+    await t.page.getByRole('button', { name: 'Update now' }).click()
+    await expect(preparing(t)).toBeVisible()
+    await t.page.close()
+    const opened = t.app.waitForEvent('window')
+    await emit(t, 'error', new Error('read-only volume'))
+    await expect((await opened).getByRole('button', { name: 'Open folder…' })).toBeVisible()
+    expect(await t.app.evaluate(() => (globalThis as Globals).answers)).toEqual([
+      'Untai couldn’t install the update: read-only volume'
+    ])
+    await t.close()
+  })
+
+  test('a change that fails to save stops it, though macOS is done while another still saves', async () => {
+    // Fails the first update and does the second, two seconds each.
+    const mark = join(bin, 'failed-once')
+    const t = await launchUpdatable({
+      UNTAI_BD: slowBd('failing-once', `[ -e "${mark}" ] || { touch "${mark}"; exit 1; }`)
+    })
+    const other = ledger.add('Saved second')
+    await chooseFolder(t, ledger.path)
+    await systemWaits(t)
+    await makeReady(t)
+    for (const id of [bead, other]) {
+      await t.page.locator(`[data-bead="${id}"]`).focus()
+      await t.page.keyboard.press('Shift+ArrowRight')
+    }
+    await pill(t, 'Update ready').click()
+    await t.page.getByRole('button', { name: 'Update now' }).click()
+    await expect(preparing(t)).toBeVisible()
+    await expect.poll(() => existsSync(mark), { timeout: 30_000 }).toBe(true)
+    await taken(t)
+    await expect(preparing(t)).toHaveCount(0, { timeout: 30_000 })
+    await expect.poll(() => ledger.get(other).status, { timeout: 30_000 }).not.toBe('open')
+    await expect(pill(t, 'Update ready')).toBeVisible()
+    expect((await calls(t)).installs).toBe(0)
+    await t.close()
+  })
+
+  test('a quit already waiting for changes leaves the quitting to Update now', async () => {
+    const t = await launchUpdatable({ UNTAI_BD: slowBd('slow-quit', ':') })
+    const other = ledger.add('Quit first')
+    await chooseFolder(t, ledger.path)
+    await systemWaits(t)
+    await makeReady(t)
+    await t.page.locator(`[data-bead="${other}"]`).focus()
+    await t.page.keyboard.press('Shift+ArrowRight')
+    await t.app.evaluate(({ app }) => app.quit())
+    await pill(t, 'Update ready').click()
+    await t.page.getByRole('button', { name: 'Update now' }).click()
+    await expect.poll(() => ledger.get(other).status, { timeout: 30_000 }).toBe('in_progress')
+    await t.page.waitForTimeout(500)
+    await expect(preparing(t)).toBeVisible()
+    expect(await calls(t)).toMatchObject({ quits: 1, installs: 0 })
+    await taken(t)
+    await expect.poll(async () => (await calls(t)).installs).toBe(1)
+    await t.close()
+  })
 })
 
 test('a version put off downloads once the question’s box is ticked', async () => {

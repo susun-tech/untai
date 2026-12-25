@@ -13,7 +13,8 @@ export function followUpdates(): void {
   window.api.updates.onChanged((state) => {
     // What fails by itself says nothing here (Settings says why), but this was asked for.
     const before = useUpdates.getState().state?.status
-    if (state.status === 'error' && state.asked && (before === 'downloading' || before === 'ready'))
+    const under = before === 'downloading' || before === 'ready' || before === 'preparing'
+    if (state.status === 'error' && state.asked && under)
       toast.error(`Couldn’t ${state.failed === 'install' ? 'install' : 'download'} the update`, {
         description: state.error ?? undefined
       })

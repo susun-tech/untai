@@ -7,6 +7,7 @@ import type {
   Project,
   ProjectData,
   Settings,
+  SettingsSection,
   SyncResult,
   Theme,
   Unsent,
@@ -38,12 +39,17 @@ export interface Api {
   settings: {
     get: () => Promise<Settings>
     setTheme: (theme: Theme) => Promise<void>
+    // Opens the Settings window on a section.
+    open: (section: SettingsSection) => Promise<void>
+    // Calls back in the Settings window when it is asked for a section while open.
+    onSection: (listener: (section: SettingsSection) => void) => () => void
   }
   updates: {
     state: () => Promise<UpdateState>
     // Without `downloads`, that choice stays as it is. Turning it on also downloads a version on offer.
     allow: (automatic: boolean, downloads?: boolean) => Promise<void>
     setDownloads: (on: boolean) => Promise<void>
+    setInstalls: (on: boolean) => Promise<void>
     // How it goes is in the state.
     check: () => Promise<void>
     download: () => Promise<void>

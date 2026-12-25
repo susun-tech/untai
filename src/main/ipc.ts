@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { IpcResult } from '@shared/api'
-import type { BeadChange, NewBead, Project, Theme } from '@shared/types'
+import type { BeadChange, NewBead, Project, SettingsSection, Theme } from '@shared/types'
 import { change, comment, create, load, me, memories, show, sync, unsent } from './bd'
 import { forgetProject, knownProject, listProjects, openProject } from './projects'
 import { getSettings, setTheme } from './settings'
@@ -11,9 +11,11 @@ import {
   downloadUpdate,
   installUpdate,
   setDownloads,
+  setInstalls,
   updateState
 } from './updates'
 import { watchProject } from './watch'
+import { openSettingsWindow } from './windows'
 
 function handle<A extends unknown[], T>(
   channel: string,
@@ -69,12 +71,14 @@ export function registerIpc(): void {
 
   handle('settings:get', () => getSettings())
   handle('settings:setTheme', (_event, theme: Theme) => setTheme(theme))
+  handle('settings:open', (_event, section: SettingsSection) => openSettingsWindow(section))
 
   handle('updates:state', () => updateState())
   handle('updates:allow', (_event, automatic: boolean, downloads?: boolean) =>
     allowChecks(automatic === true, downloads === undefined ? undefined : downloads === true)
   )
   handle('updates:setDownloads', (_event, on: boolean) => setDownloads(on === true))
+  handle('updates:setInstalls', (_event, on: boolean) => setInstalls(on === true))
   handle('updates:check', () => checkNow())
   handle('updates:download', () => downloadUpdate())
   handle('updates:install', () => installUpdate())

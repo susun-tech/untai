@@ -36,17 +36,37 @@ function fake(): {
   }
 }
 
+// `mac` gives it a system updater to hand downloads to, as on macOS.
 function start(
-  autoDownload: () => boolean = () => false
-): ReturnType<typeof fake> & { updates: Updates; changes: UpdateProgress[] } {
+  autoDownload: () => boolean = () => false,
+  { autoInstall = () => true, mac = false }: { autoInstall?: () => boolean; mac?: boolean } = {}
+): ReturnType<typeof fake> & {
+  updates: Updates
+  changes: UpdateProgress[]
+  handOvers: () => number
+  quits: () => number
+} {
+  let handOvers = 0
+  let quits = 0
   const f = fake()
   const changes: UpdateProgress[] = []
   const updates = createUpdates({
     updater: f.updater,
     autoDownload,
+    autoInstall,
+    handOver: mac ? () => handOvers++ : null,
+    quit: () => quits++,
     onChange: (state) => changes.push(state)
   })
-  return { ...f, updates, changes }
+  return { ...f, updates, changes, handOvers: () => handOvers, quits: () => quits }
+}
+
+// Takes an update as far as downloaded.
+function downloaded({ updates, emit }: ReturnType<typeof start>): void {
+  void updates.check()
+  emit('update-available', { version: '1.1.0' })
+  updates.download()
+  emit('update-downloaded', { version: '1.1.0' })
 }
 
 describe('the updater state', () => {
@@ -278,5 +298,107 @@ describe('the updater state', () => {
     emit('update-downloaded', { version: '1.1.0' })
     updates.dismiss()
     expect(updates.state()).toMatchObject({ status: 'ready', dismissed: true })
+  })
+})
+
+describe('installing an update', () => {
+  it('says whether it installs at quit, as the choice is now', () => {
+    let auto = true
+    const t = start(undefined, { autoInstall: () => auto })
+    downloaded(t)
+    expect(t.updates.state()).toMatchObject({ status: 'ready', installsOnQuit: true })
+    auto = false
+    expect(t.updates.state().installsOnQuit).toBe(false)
+  })
+
+  it('quits at once for Update now off macOS, and only once an update is ready', () => {
+    const t = start(undefined, { autoInstall: () => false })
+    t.updates.install()
+    expect(t.quits()).toBe(0)
+    downloaded(t)
+    t.updates.install()
+    t.updates.install()
+    expect(t.quits()).toBe(1)
+    expect(t.updates.state()).toMatchObject({ status: 'preparing', asked: true })
+  })
+
+  it('gives a download to macOS at once when it installs at quit, and waits for it', () => {
+    const t = start(undefined, { mac: true })
+    downloaded(t)
+    expect(t.handOvers()).toBe(1)
+    t.updates.install()
+    expect(t.updates.state().status).toBe('preparing')
+    expect(t.quits()).toBe(0)
+    t.updates.taken()
+    expect(t.quits()).toBe(1)
+    expect(t.handOvers()).toBe(1)
+  })
+
+  it('keeps a download from macOS until Update now when it doesn’t, then quits', () => {
+    const t = start(undefined, { mac: true, autoInstall: () => false })
+    downloaded(t)
+    t.updates.choicesChanged()
+    expect(t.handOvers()).toBe(0)
+    expect(t.updates.state().installsOnQuit).toBe(false)
+
+    t.updates.install()
+    void t.updates.check()
+    expect(t.checks()).toBe(1)
+    expect(t.handOvers()).toBe(1)
+    expect(t.quits()).toBe(0)
+    t.updates.taken()
+    expect(t.quits()).toBe(1)
+
+    // The quit was stopped: the update is still ready, and macOS now has it.
+    t.updates.stay()
+    expect(t.updates.state()).toMatchObject({ status: 'ready', installsOnQuit: true })
+    t.updates.install()
+    expect(t.quits()).toBe(2)
+    expect(t.handOvers()).toBe(1)
+  })
+
+  it('quits nothing once Update now is stopped while macOS takes the update in', () => {
+    const t = start(undefined, { mac: true })
+    downloaded(t)
+    t.updates.install()
+    t.updates.stay()
+    t.updates.taken()
+    expect(t.quits()).toBe(0)
+    expect(t.updates.state().status).toBe('ready')
+  })
+
+  it('gives macOS a ready update once the choice is turned on, and can’t take it back', () => {
+    let auto = false
+    const t = start(undefined, { mac: true, autoInstall: () => auto })
+    downloaded(t)
+    auto = true
+    t.updates.choicesChanged()
+    t.updates.choicesChanged()
+    expect(t.handOvers()).toBe(1)
+    auto = false
+    expect(t.updates.state().installsOnQuit).toBe(true)
+    t.updates.taken()
+    expect(t.updates.state().installsOnQuit).toBe(true)
+    expect(t.quits()).toBe(0)
+  })
+
+  it('stays open when macOS refuses the update after Update now', () => {
+    const t = start(undefined, { mac: true, autoInstall: () => false })
+    downloaded(t)
+    t.updates.install()
+    t.emit('error', new Error('read-only volume'))
+    expect(t.updates.state()).toMatchObject({
+      status: 'error',
+      failed: 'install',
+      error: 'read-only volume',
+      asked: true,
+      installsOnQuit: false
+    })
+    // An answer that comes late quits nothing, and the next download is given afresh.
+    t.updates.taken()
+    expect(t.quits()).toBe(0)
+    downloaded(t)
+    t.updates.install()
+    expect(t.handOvers()).toBe(2)
   })
 })

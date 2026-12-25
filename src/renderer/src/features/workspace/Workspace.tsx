@@ -29,6 +29,7 @@ import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
 import { useIdentity } from '@renderer/store/identity'
 import { useSorting } from '@renderer/store/sorting'
+import { useUpdates } from '@renderer/store/updates'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Breadcrumb } from './Breadcrumb'
 import { SyncButton, UnsentChanges } from './Sync'
@@ -75,6 +76,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
+      if (useUpdates.getState().state?.status === 'preparing') return
       if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
         setDialog('palette')

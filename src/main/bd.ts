@@ -121,8 +121,16 @@ const writes = new Set<Promise<unknown>>()
 
 export const isSaving = (): boolean => writes.size > 0
 
-// Once every write has finished: whether they all worked.
-export async function saved(): Promise<boolean> {
+let settling: Promise<boolean> | null = null
+
+// Once every write has finished: whether they all worked. Those who ask while it waits share the
+// answer, so a quit that comes after a failed write still learns of it.
+export const saved = (): Promise<boolean> =>
+  (settling ??= settle().finally(() => {
+    settling = null
+  }))
+
+async function settle(): Promise<boolean> {
   let worked = true
   while (writes.size > 0)
     for (const { status } of await Promise.allSettled(writes)) worked &&= status === 'fulfilled'

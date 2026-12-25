@@ -5,7 +5,7 @@ import { isSaving, saved } from './bd'
 import { registerIpc } from './ipc'
 import { buildMenu } from './menu'
 import { applySettings } from './settings'
-import { cancelInstall, startUpdates } from './updates'
+import { awaitingSystem, cancelInstall, startUpdates } from './updates'
 import { followTheme, hasMainWindow, openMainWindow } from './windows'
 
 void app.whenReady().then(() => {
@@ -35,8 +35,9 @@ app.on('before-quit', (event) => {
   void saved().then((worked) => {
     waiting = null
     wait.abort()
-    if (worked || !hasMainWindow()) app.quit()
-    else cancelInstall()
+    if (!worked && hasMainWindow()) cancelInstall()
+    // Update now was pressed meanwhile, and quits by itself.
+    else if (!awaitingSystem()) app.quit()
   })
 })
 

@@ -11,5 +11,5 @@ if (navigator.userAgent.includes('Mac')) document.documentElement.dataset.framel
 followUpdates()
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{location.hash === '#settings' ? <SettingsWindow /> : <App />}</StrictMode>
+  <StrictMode>{location.hash.startsWith('#settings') ? <SettingsWindow /> : <App />}</StrictMode>
 )
