@@ -78,7 +78,8 @@ jobs:
           curl -fsSL --retry 3 -o "$file" "$URL/v$BD_VERSION/beads_${BD_VERSION}_windows_amd64.zip"
           echo "$BD_SHA256 *$file" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bd"
-          unzip -q "$file" -d "$RUNNER_TEMP/bd"
+          # Windows' own tar, which opens a zip. Git's shell has no unzip, and its tar can't.
+          "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP/bd"
           bd="$(dirname "$(find "$RUNNER_TEMP/bd" -name bd.exe | head -1)")"
           cygpath -w "$bd" >> "$GITHUB_PATH"
           git config --global user.name 'Untai Tests'
