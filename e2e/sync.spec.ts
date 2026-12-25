@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, test, type Locator } from '@playwright/test'
 import type { Bead } from '@shared/types'
 import { Ledger, chooseFolder, launch, type TestApp } from './app'
@@ -81,7 +82,7 @@ test('says so when there is nowhere to sync to', async () => {
 
 test('sends changes, brings in others, and names what a newer change replaced', async () => {
   test.setTimeout(90_000)
-  here.bd('dolt', 'remote', 'add', 'origin', `git+file://${remote}`)
+  here.bd('dolt', 'remote', 'add', 'origin', `git+${pathToFileURL(remote).href}`)
   await expect(await unsent()).toContainText('This project has never been synced')
   await t.page.keyboard.press('Escape')
   await sync()

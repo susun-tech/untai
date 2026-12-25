@@ -89,6 +89,9 @@ jobs:
 
       - run: pnpm exec electron-vite build
 
+      - run: .github/windows/screen.ps1
+        shell: pwsh
+
       - run: pnpm exec playwright test --workers=2 --shard=${{ matrix.shard }}/4
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -96,5 +99,55 @@ jobs:
         with:
           name: test-results-${{ matrix.shard }}
           path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  look:
+    name: How it looks
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install bd
+        env:
+          URL: https://github.com/gastownhall/beads/releases/download
+        run: |
+          file="$RUNNER_TEMP/bd.zip"
+          curl -fsSL --retry 3 -o "$file" "$URL/v$BD_VERSION/beads_${BD_VERSION}_windows_amd64.zip"
+          echo "$BD_SHA256 *$file" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bd"
+          # Windows' own tar, which opens a zip. Git's shell has no unzip, and its tar can't.
+          "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP/bd"
+          bd="$(dirname "$(find "$RUNNER_TEMP/bd" -name bd.exe | head -1)")"
+          cygpath -w "$bd" >> "$GITHUB_PATH"
+          git config --global user.name 'Untai Tests'
+          git config --global user.email 'tests@untai.invalid'
+
+      - run: bd --version
+
+      - run: pnpm exec electron-vite build
+
+      - run: pnpm exec playwright test -c .github/windows -g size
+      - run: .github/windows/screen.ps1
+        shell: pwsh
+      - run: pnpm exec playwright test -c .github/windows
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: look
+          path: look
           if-no-files-found: ignore
           retention-days: 7

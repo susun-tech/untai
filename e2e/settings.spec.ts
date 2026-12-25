@@ -30,6 +30,10 @@ test('the theme changes every window at once, and is kept', async () => {
     await expect.poll(() => isDark(settings)).toBe(dark)
   }
   await settings.close()
+  // Asked for while the first is still going, it would be brought to the front, not opened.
+  await expect
+    .poll(() => t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length))
+    .toBe(1)
   await expect((await openSettings(t)).getByRole('combobox', { name: 'Theme' })).toHaveText('Light')
 })
 
