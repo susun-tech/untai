@@ -12,7 +12,7 @@ import {
 } from 'electron'
 import icon from '../../resources/icon.png?asset'
 import type { SettingsSection } from '@shared/types'
-import { isSaving } from './bd'
+import { isSaving, saved } from './bd'
 
 const MAC = process.platform === 'darwin'
 
@@ -66,23 +66,44 @@ export const hasMainWindow = (): boolean => mainWindow !== null
 export const visibleMainWindow = (): BrowserWindow | null =>
   mainWindow?.isVisible() ? mainWindow : null
 
-// Quits the app in place of what would end it at once while changes are being saved. Quitting waits
-// for them, with the window still there to say so if one fails (index.ts).
+// Quits the app in place of closing its last window, if changes are being saved. Quitting waits for
+// them, with the window still there to say so if one fails (index.ts).
 function quitIfSaving(event: Event): void {
   if (!isSaving()) return
   event.preventDefault()
   app.quit()
 }
 
+let holdingSession = false
+
+// Windows is shutting down and waits for changes being saved. The app then goes by itself.
+export const isHoldingSession = (): boolean => holdingSession
+
+// Windows shutting down, restarting or signing out sends no quit event, and would end the app at
+// once. Told to wait, it names the apps that hold it up, and goes on when they have gone.
+function holdSessionWhileSaving(window: BrowserWindow): void {
+  window.on('query-session-end', (event) => {
+    if (!isSaving()) return
+    event.preventDefault()
+    if (holdingSession) return
+    holdingSession = true
+    void saved().then((worked) => {
+      // Not a quit, nor a 0, which would start installing an update as Windows goes.
+      if (worked && holdingSession) return app.exit(1)
+      holdingSession = false
+    })
+  })
+  // WM_ENDSESSION, which says no if the user called it off.
+  window.hookWindowMessage(0x16, (ends) => {
+    if (ends.every((byte) => byte === 0)) holdingSession = false
+  })
+}
+
 export function openMainWindow(): void {
   if (mainWindow || keptClosed) return
   mainWindow = open({ width: 1280, height: 820, minWidth: 860, minHeight: 540 })
-  if (!MAC) {
-    mainWindow.on('close', quitIfSaving)
-    // Windows is shutting down, restarting or signing out, which no quit event is sent for. It names
-    // the apps that hold it up, and goes on once they have quit.
-    mainWindow.on('query-session-end', quitIfSaving)
-  }
+  if (!MAC) mainWindow.on('close', quitIfSaving)
+  if (process.platform === 'win32') holdSessionWhileSaving(mainWindow)
   mainWindow.on('closed', () => {
     mainWindow = null
     // Off macOS the app quits with its last window, which is never to be this one.

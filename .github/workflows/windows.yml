@@ -126,7 +126,10 @@ jobs:
 
       - name: Try it, with bd from npm
         run: |
-          npm install -g "@beads/bd@$BD_VERSION"
+          # Its install script downloads bd.exe, but not where CI is set, and npm runs none that isn't
+          # allowed.
+          env -u CI npm install -g --allow-scripts=@beads/bd "@beads/bd@$BD_VERSION"
+          test -f "$(npm root -g)/@beads/bd/bin/bd.exe"
           pnpm release:try release.spec
           npm uninstall -g @beads/bd
 

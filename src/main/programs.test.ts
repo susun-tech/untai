@@ -29,6 +29,7 @@ describe('where commands are looked for', () => {
       'C:\\Users\\aisyah\\go\\bin',
       'D:\\Local\\Programs\\bd',
       'D:\\Local\\Microsoft\\WinGet\\Links',
+      'D:\\Local\\Microsoft\\WinGet\\Packages\\GasTownHall.Beads_Microsoft.Winget.Source_8wekyb3d8bbwe',
       'D:\\Roaming\\npm'
     ])
   })

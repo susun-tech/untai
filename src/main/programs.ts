@@ -13,6 +13,8 @@ const here: Machine = { platform: process.platform, env: process.env, home: home
 
 const pathsOn = ({ platform }: Machine): typeof posix => (platform === 'win32' ? win32 : posix)
 
+const WINGET = 'GasTownHall.Beads_Microsoft.Winget.Source_8wekyb3d8bbwe'
+
 // PATH, then the places bd is usually installed. An app started from the Finder has a bare PATH, and
 // on Windows neither beads' own installer nor winget is sure to add its folder to it. Only full
 // paths: a relative one would look inside the project, whose files aren't to be run.
@@ -30,6 +32,8 @@ export function foldersOn(machine: Machine): string[] {
       ? [
           path.join(local, 'Programs', 'bd'),
           path.join(local, 'Microsoft', 'WinGet', 'Links'),
+          // Where winget leaves it if it may not make a link, as on most computers.
+          path.join(local, 'Microsoft', 'WinGet', 'Packages', WINGET),
           path.join(roaming, 'npm')
         ]
       : ['/opt/homebrew/bin', '/usr/local/bin'])

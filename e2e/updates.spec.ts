@@ -123,7 +123,11 @@ async function noteRestart(t: TestApp): Promise<void> {
       return { response: 0 }
     }) as typeof dialog.showMessageBox
     app.relaunch = () => note('relaunched')
-    app.exit = () => note('exited')
+    app.exit = () => {
+      note('exited')
+      // It lets nothing but an exit end it by then, and the test has yet to close it.
+      app.removeAllListeners('will-quit')
+    }
   })
 }
 
@@ -142,12 +146,12 @@ const question = (t: TestApp): Locator =>
   t.page.getByRole('region', { name: 'Check for updates automatically?' })
 const pill = (t: TestApp, name: string): Locator => t.page.getByRole('button', { name })
 
-async function makeReady(t: TestApp): Promise<void> {
+async function makeReady(t: TestApp, downloadedFile?: string): Promise<void> {
   await pressInMenu(t, 'Check for Updates…')
   await emit(t, 'update-available', { version: '9.9.9' })
   await pill(t, 'Update available').click()
   await t.page.getByRole('dialog').getByRole('button', { name: 'Download' }).click()
-  await emit(t, 'update-downloaded', { version: '9.9.9' })
+  await emit(t, 'update-downloaded', { version: '9.9.9', downloadedFile })
   await expect(pill(t, 'Update ready')).toBeVisible()
 }
 
@@ -480,6 +484,50 @@ test('an update refused once the windows have closed says so, and opens Untai ag
   await emit(t, 'error', new Error('read-only volume'))
   await emit(t, 'error', new Error('read-only volume'))
   await expect.poll(() => t.app.evaluate(() => (globalThis as Globals).answers)).toEqual(REFUSED)
+  await t.close()
+})
+
+// As when the installer can't be started on Windows: the library has asked the app to quit by then.
+test('a quit while it says that an update was refused leaves it to open again', async () => {
+  const t = await launchUpdatable()
+  await chooseFolder(t, ledger.path)
+  await makeReady(t)
+  await noteRestart(t)
+  await t.app.evaluate(({ dialog }) => {
+    const globals = globalThis as Globals & { dismiss?: () => void }
+    dialog.showMessageBox = (async (options: Electron.MessageBoxOptions) => {
+      globals.answers.push(`${options.message}: ${options.detail}`)
+      await new Promise<void>((resolve) => (globals.dismiss = resolve))
+      return { response: 0 }
+    }) as typeof dialog.showMessageBox
+  })
+  await pill(t, 'Update ready').click()
+  await t.page.getByRole('button', { name: 'Update now' }).click()
+  await expect.poll(async () => (await calls(t)).installs).toBe(1)
+  await emit(t, 'error', new Error('read-only volume'))
+  const answers = (): Promise<string[]> => t.app.evaluate(() => (globalThis as Globals).answers)
+  await expect.poll(answers).toEqual(REFUSED.slice(0, 1))
+  await t.app.evaluate(({ app }) => app.quit())
+  await t.app.evaluate(() => (globalThis as Globals & { dismiss?: () => void }).dismiss!())
+  await expect.poll(answers).toEqual(REFUSED)
+  await t.close()
+})
+
+test('an update whose file has gone says so, and opens Untai again', async () => {
+  test.skip(process.platform === 'darwin', 'macOS has its own copy by then.')
+  const t = await launchUpdatable()
+  await chooseFolder(t, ledger.path)
+  await makeReady(t, join(bin, 'gone.exe'))
+  await noteRestart(t)
+  await pill(t, 'Update ready').click()
+  await t.page.getByRole('button', { name: 'Update now' }).click()
+  await expect
+    .poll(() => t.app.evaluate(() => (globalThis as Globals).answers))
+    .toEqual([
+      REFUSED[0].replace('read-only volume', 'The downloaded file has gone.'),
+      ...REFUSED.slice(1)
+    ])
+  expect((await calls(t)).installs).toBe(0)
   await t.close()
 })
 

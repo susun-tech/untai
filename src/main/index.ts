@@ -6,7 +6,13 @@ import { registerIpc } from './ipc'
 import { buildMenu } from './menu'
 import { applySettings } from './settings'
 import { awaitingSystem, cancelInstall, startUpdates } from './updates'
-import { followTheme, hasMainWindow, openMainWindow, showMainWindow } from './windows'
+import {
+  followTheme,
+  hasMainWindow,
+  isHoldingSession,
+  openMainWindow,
+  showMainWindow
+} from './windows'
 
 // macOS keeps an app to one copy by itself. A second would run bd in the same project at once, and
 // couldn't keep what is chosen in it: the first has that storage open.
@@ -46,8 +52,8 @@ app.on('before-quit', (event) => {
     waiting = null
     wait.abort()
     if (!worked && hasMainWindow()) cancelInstall()
-    // Update now was pressed meanwhile, and quits by itself.
-    else if (!awaitingSystem()) app.quit()
+    // Update now was pressed meanwhile, and quits by itself, or Windows is shutting down.
+    else if (!awaitingSystem() && !isHoldingSession()) app.quit()
   })
 })
 

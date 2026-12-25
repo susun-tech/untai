@@ -8,7 +8,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 - **Reads pass `--readonly`; writes have no time limit**, so a slow one is never killed half way. Each project's calls run one at a time (`turns.ts`), writes before any read still waiting.
 - **Free text goes to bd on stdin** (`--body-file=-`, `--file=-`), and other values as `--flag=value`, so text that starts with a hyphen isn't read as a flag. Notes and acceptance criteria are flags too: bd has no stdin for them. Ids go through `checkedId`.
 - **No drag and drop library.** `src/renderer/src/lib/drag.ts` is our own; a drop target is any element with `data-drop`. Anything a drag does also needs a way without one (the card's menu, Shift and an arrow key).
-- **Run `pnpm test:e2e` before pushing a change to the app.** GitHub runs only the formatting, lint, type and unit checks.
+- **Run `pnpm test:e2e` before pushing a change to the app.** On `main` GitHub runs only the formatting, lint, type and unit checks. For Windows, see below.
 - **Never test against a real beads project.** End-to-end tests make their own (`Ledger` in `e2e/app.ts`).
 - **An end-to-end test starts the app with `launch()`** (`e2e/app.ts`), which keeps its windows out of sight (`e2e/background.cjs`). Started any other way, they appear on the user's screen. `pnpm test:e2e --headed` shows them.
 - **Never open the real app over the user's work.** `pnpm release:try` tries the built one out of sight. Opened any other way, built or installed, it comes to the front, even with `open -g`: do that only if the user agrees to it first.
@@ -16,7 +16,7 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 
 ## Layout
 
-- `src/main/`: `bd.ts` (running bd), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `updates.ts` and `updater.ts` (the app's updates), `windows.ts` (the main window and Settings, whose URL ends in `#settings`, or `#settings/` and the section it opens on), `settings.ts` (what Settings changes, in userData), `menu.ts`, `ipc.ts`.
+- `src/main/`: `bd.ts` (running bd), `programs.ts` (finding it), `turns.ts` (whose turn it is), `bdOutput.ts` (reading what it prints), `projects.ts` (recent projects, in userData), `watch.ts` (live changes), `updates.ts` and `updater.ts` (the app's updates), `windows.ts` (the main window and Settings, whose URL ends in `#settings`, or `#settings/` and the section it opens on), `settings.ts` (what Settings changes, in userData), `menu.ts`, `ipc.ts`.
 - `src/shared/`: the types and the `window.api` contract that main, preload and renderer share.
 - `src/renderer/src/`: `store/workspace.ts` holds the open project; `features/board/model.ts` is the pure logic for views, columns and epics, and `features/epics/progress.ts` for an epic's chart, which comes from the dates bd keeps on each bead.
 - `build/icon.icon`: the Mac app's icon in layers, with colours for macOS's dark and tinted styles. `build/icon.svg` and the two `icon.png` files draw the same logo flat, so change them together.
@@ -26,6 +26,15 @@ Untai is a desktop board for beads (`bd`) issue databases: Electron, React 19, T
 bd touches `.beads/last-touched` on each write and never on a read, so `watch.ts` watches that file. The database's own files change on reads too. A `bd dolt pull` or `bd import` isn't seen by the watcher; the window reloads when it gets the focus.
 
 A change shows at once, then everything is read back. `epoch` in the store drops a read that started before a write.
+
+## Windows
+
+There is no Windows machine here, so `.github/workflows/windows.yml` runs everything on GitHub's: push the change to the `windows` branch, or start it with `gh workflow run windows.yml --ref <branch>`. It runs the checks and end-to-end tests, takes pictures of the desktop with keys pressed through Windows itself (`.github/windows/look.spec.ts`, the `look` artifact), and builds the installer, installs it, tries it and has it update itself to a newer build (`scripts/update-win.spec.ts`).
+
+- Off macOS the app quits with its main window, so closing that while a change is being saved quits instead, which waits for it (`quitIfSaving`). Windows sends no `before-quit` when it shuts down, only `query-session-end`: the app holds that up until the changes are saved, then exits with 1, since after an ordinary quit the updater would start its installer as Windows goes (`holdSessionWhileSaving`).
+- Off macOS a second copy hands over to the first (`requestSingleInstanceLock`).
+- Windows starts only programs: not a shell script, nor the `.cmd` npm makes. In a test, `standIn()` (`e2e/standIn.ts`) puts a script in a command's place on every system.
+- A command line stops at 32,767 characters, and git at paths over 260 unless `core.longpaths` is on.
 
 ## Updates
 
@@ -39,11 +48,11 @@ macOS installs whatever its own updater has been given once the app ends, and ca
 
 ## Releases
 
-A release is a disk image and a zip, for Apple silicon, built on the user's Mac: GitHub builds none. The app's updater installs from the zip. Pushing, tagging and publishing each need the user's go-ahead.
+A release is a disk image and a zip, for Apple silicon, built on the user's Mac, and an unsigned installer for Windows, built on GitHub. The app's updater installs from the zip or the installer. Pushing, tagging and publishing each need the user's go-ahead.
 
 1. Set the version in `package.json`, commit, and run `pnpm test:e2e`.
 2. `pnpm release:mac` (`scripts/release-mac.mts`, about 8 minutes) builds from that commit into `dist/release/`, signs and notarizes the app and the image, checks both, tries the app (step 3), writes `SHA256SUMS.txt`, and names the files to publish. It needs the Developer ID certificate and a `notarytool` keychain profile, `susun-notary` unless `APPLE_KEYCHAIN_PROFILE` names another.
 3. That try is `pnpm release:try` (`scripts/release.spec.ts`), which also runs by itself. It starts the built app with the bare `PATH` the Finder gives and uses it. A finished app takes no `-r`, so it is started paused and `e2e/background.cjs` loaded through its debugger; if that fails, it never starts. It asks GitHub for updates, so it needs the network.
-4. Push, wait for GitHub's checks, then push the tag `v<version>`.
-5. Put every file it names on a GitHub release for the tag, as a draft first. Keep their names. Without the zip and `latest-mac.yml`, every installed copy fails to update; without the image and `SHA256SUMS.txt`, the Homebrew cask can't.
+4. Push, wait for GitHub's checks, then push the tag `v<version>`, which starts the Windows workflow. When all of it has passed, take its installer and add it to the checksums: `gh run download <run> -n installer -D dist/release`, then in `dist/release` `shasum -a 256 untai-<version>-setup.exe untai-<version>-setup.exe.blockmap latest.yml >> SHA256SUMS.txt`.
+5. Put every file `release:mac` names, and the Windows three, on a GitHub release for the tag, as a draft first. Keep their names. Without the zip and `latest-mac.yml` every installed copy on a Mac fails to update, and without the installer and `latest.yml` every one on Windows; without the image and `SHA256SUMS.txt`, the Homebrew cask can't.
 6. The cask in `susun-tech/homebrew-tap` moves to the new release once a day, or at once with `gh workflow run update.yml --repo susun-tech/homebrew-tap`.

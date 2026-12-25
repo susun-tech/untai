@@ -111,20 +111,42 @@ test.describe('off macOS, where closing the window quits', () => {
   test('Windows waits for them before it shuts down', async () => {
     test.skip(process.platform !== 'win32')
     await whileSaving('shutdown', ':', async (t, bead, letGo) => {
+      const running = t.app.process()
       expect(await maySignOut(t)).toBe('answered 0')
       const gone = t.app.waitForEvent('close')
       letGo()
       await gone
       expect(ledger.get(bead).status).toBe('in_progress')
+      // Anything but 0 keeps a downloaded update from being installed as Windows goes.
+      await expect.poll(() => running.exitCode).toBe(1)
     })
     const idle = await launch()
     expect(await maySignOut(idle)).toBe('answered 1')
     await idle.close()
   })
+
+  test('it stays open if the shutdown is called off meanwhile', async () => {
+    test.skip(process.platform !== 'win32')
+    await whileSaving('called-off', ':', async (t, bead, letGo) => {
+      expect(await maySignOut(t)).toBe('answered 0')
+      await send(t, WM_ENDSESSION)
+      letGo()
+      await expect.poll(() => ledger.get(bead).status).toBe('in_progress')
+      // Nothing is being saved any more, and it is still there to say so.
+      await expect.poll(() => maySignOut(t), { timeout: 20_000 }).toBe('answered 1')
+      await expect(t.page.locator(`[data-bead="${bead}"]`)).toBeVisible()
+    })
+  })
 })
 
-// Sends the window what Windows does to ask whether it may go on (WM_QUERYENDSESSION). 0 is no.
-async function maySignOut({ app }: TestApp): Promise<string> {
+const WM_QUERYENDSESSION = 0x11
+const WM_ENDSESSION = 0x16
+
+// What Windows asks each window before it goes. 0 is no.
+const maySignOut = (t: TestApp): Promise<string> => send(t, WM_QUERYENDSESSION)
+
+// Sends the window a message as Windows does, with nothing in it: for WM_ENDSESSION, that it stays.
+async function send({ app }: TestApp, message: number): Promise<string> {
   const handle = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigUInt64LE().toString()
   )
@@ -134,7 +156,7 @@ Add-Type -Namespace Untai -Name Windows -MemberDefinition @'
   IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr answer);
 '@
 $answer = [IntPtr]::Zero
-$sent = [Untai.Windows]::SendMessageTimeoutW([IntPtr]${handle}, 0x11, [IntPtr]::Zero, [IntPtr]::Zero, 0, 10000, [ref]$answer)
+$sent = [Untai.Windows]::SendMessageTimeoutW([IntPtr]${handle}, ${message}, [IntPtr]::Zero, [IntPtr]::Zero, 0, 10000, [ref]$answer)
 if ($sent -eq [IntPtr]::Zero) { 'no answer' } else { "answered $answer" }`
   const encoded = Buffer.from(script, 'utf16le').toString('base64')
   const args = ['-NoProfile', '-EncodedCommand', encoded]

@@ -41,6 +41,9 @@ let installing = false
 let preparing = false
 // The library has been told to install it.
 let handedOver = false
+// It couldn't, and the app is about to open again.
+let restarting = false
+let downloaded: string | null = null
 
 const file = (): string => join(app.getPath('userData'), 'updates.json')
 
@@ -135,6 +138,7 @@ export function startUpdates(): void {
     }
   })
   updates = started
+  autoUpdater.on('update-downloaded', ({ downloadedFile }) => (downloaded = downloadedFile))
   // The library listens too, and first, so it knows by now that the system has the update.
   if (MAC) systemUpdater.on('update-downloaded', () => started.taken())
   checkIfAllowed()
@@ -219,14 +223,18 @@ app.on('quit', () => {
 })
 
 app.on('will-quit', (event) => {
+  // Off macOS the library quits the app whether or not the installer started.
+  if (restarting) return event.preventDefault()
   if (!installing) return
   installing = false
   // The library quits the app itself once the installer is under way, and starts the new version.
   event.preventDefault()
   // Whatever was typed in one before the app goes would be lost.
   keepWindowsClosed()
-  // It can fail while the app waits for changes to be saved.
-  if (updates?.state().status !== 'preparing') return void restartWithout()
+  // It can fail while the app waits for changes to be saved, and the library doesn't say so if the
+  // file has gone, as when an antivirus takes it.
+  const gone = !MAC && downloaded && !existsSync(downloaded)
+  if (updates?.state().status !== 'preparing' || gone) return void restartWithout()
   handedOver = true
   autoUpdater.quitAndInstall()
 })
@@ -235,8 +243,9 @@ app.on('will-quit', (event) => {
 // dismissed, say. The user asked for a restart, so they get one, of this version.
 async function restartWithout(): Promise<void> {
   handedOver = false
+  restarting = true
   await sayNotInstalled(
-    `${updates?.state().error ?? ''}\n\nUntai will open again as it was.`.trim()
+    `${updates?.state().error ?? 'The downloaded file has gone.'}\n\nUntai will open again as it was.`
   )
   app.relaunch()
   app.exit()
