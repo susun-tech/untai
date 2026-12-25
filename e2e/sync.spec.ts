@@ -40,7 +40,9 @@ const dismiss = async (): Promise<void> => {
 
 test.beforeAll(async () => {
   test.setTimeout(90_000)
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'untai-sync-')))
+  // The native one also turns a short Windows name (RUNNER~1) into the full one: bd can't use a remote
+  // with a ~ in its address.
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), 'untai-sync-')))
   remote = join(root, 'remote.git')
   there = join(root, 'there')
   run(root, 'git', 'init', '-q', '--bare', remote)
