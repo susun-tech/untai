@@ -1,7 +1,7 @@
-import type { Bead, BeadChange, LongText, NewBead, Project } from '@shared/types'
+import type { Bead, BeadChange, Change, LongText, NewBead, Project, Refused } from '@shared/types'
 import { toast } from '@ui-sdk/react/toast'
 import { create } from 'zustand'
-import { changeLabel, undoneLabel } from '@renderer/lib/labels'
+import { changeLabel, counted, fieldLabel, refusedLabel, undoneLabel } from '@renderer/lib/labels'
 import { NO_FILTERS, withStatus, type Filters, type View } from '@renderer/features/board/model'
 
 export type Layout = 'board' | 'list' | 'hierarchy'
@@ -25,7 +25,10 @@ interface WorkspaceState {
   layout: Layout
   query: string
   filters: Filters
-  selected: string | null
+  // The bead in the side panel.
+  opened: string | null
+  // What is picked out in the board, list or hierarchy: one bead, or several in the list.
+  selected: string[]
   // The open bead takes the whole space beside the sidebar.
   expanded: boolean
   // Comments not sent yet, by bead, so closing the panel doesn't lose one.
@@ -37,14 +40,17 @@ interface WorkspaceState {
   open: (project: Project) => void
   leave: () => void
   load: () => Promise<void>
-  // Whether it was saved.
-  change: (id: string, change: BeadChange) => Promise<boolean>
+  // The same change to each bead that needs it. Whether they were all saved.
+  change: (ids: string[], change: BeadChange) => Promise<boolean>
   // Puts back the last change made here that is not undone yet.
   undo: () => Promise<void>
   add: (bead: NewBead) => Promise<void>
   comment: (id: string, text: string) => Promise<boolean>
   show: (view: View) => void
-  select: (id: string | null) => void
+  // Null closes the panel, and leaves the selection.
+  openBead: (id: string | null) => void
+  // While the panel is open, it follows a single one.
+  select: (ids: string[]) => void
   setExpanded: (expanded: boolean) => void
   setDraft: (id: string, text: string) => void
   // Null when the editing is over.
@@ -53,6 +59,9 @@ interface WorkspaceState {
   setQuery: (query: string) => void
   setFilters: (filters: Filters) => void
 }
+
+// Several beads picked in one place would be a surprise in the next.
+const justOpened = ({ opened }: WorkspaceState): string[] => (opened === null ? [] : [opened])
 
 const EMPTY = {
   beads: [],
@@ -64,7 +73,8 @@ const EMPTY = {
   view: { kind: 'active' } as View,
   query: '',
   filters: NO_FILTERS,
-  selected: null,
+  opened: null,
+  selected: [],
   expanded: false,
   drafts: {},
   edits: {}
@@ -76,11 +86,12 @@ const reason = (error: unknown): string => (error instanceof Error ? error.messa
 // back what it changed, so its result is dropped and the write's own load follows.
 let epoch = 0
 
+// One change to one bead or more, and what would take it back from each.
 interface Made {
-  id: string
-  title: string
-  from: BeadChange
   to: BeadChange
+  beads: { id: string; title: string; from: BeadChange }[]
+  // Filled once bd has answered, which may be after it is undone.
+  refused: Set<string>
 }
 
 // What was changed here since the project opened, oldest first.
@@ -98,7 +109,7 @@ const forget = (): void => {
 function reverse(bead: Bead, to: BeadChange): BeadChange {
   const { field } = to
   if (field === 'status') return { field, value: bead.status, reason: bead.close_reason }
-  if (field === 'assignee') return { field, value: bead.assignee ?? '' }
+  if (field === 'assignee') return { field, value: bead.assignee ?? '', takenFrom: to.value }
   if (field === 'priority') return { field, value: bead.priority }
   if (field === 'issue_type') return { field, value: bead.issue_type }
   if (field === 'parent') return { field, value: bead.parent ?? '' }
@@ -124,17 +135,41 @@ function applied(bead: Bead, to: BeadChange): Bead {
   return { ...bead, labels: to.on ? [...others, to.value].sort() : others }
 }
 
+// The bead's title, or how many there are.
+const named = (beads: { title: string }[]): string =>
+  beads.length === 1 ? beads[0].title : counted(beads.length, 'bead')
+
+// Its id, or how many there are.
+const pointedAt = (ids: string[]): string =>
+  ids.length === 1 ? ids[0] : counted(ids.length, 'bead')
+
+// The beads that go back to the same thing go back together.
+function together(beads: Made['beads']): Change[] {
+  const groups = new Map<string, Change>()
+  for (const { id, from } of beads) {
+    const key = JSON.stringify(from)
+    const group = groups.get(key)
+    if (group) group.ids.push(id)
+    else groups.set(key, { ids: [id], to: from })
+  }
+  return [...groups.values()]
+}
+
 export const useWorkspace = create<WorkspaceState>()((set, get) => {
   const titleOf = (id: string): string => get().beads.find((b) => b.id === id)?.title ?? id
 
-  // Runs a write, then reads everything back, whether or not it worked.
-  async function write(failure: string, run: (path: string) => Promise<unknown>): Promise<boolean> {
+  // Runs a write, then reads everything back, whether or not it worked. `run` says false when it
+  // didn't, once it has said so itself.
+  async function write(
+    failure: string,
+    run: (path: string) => Promise<boolean | void>
+  ): Promise<boolean> {
     const { project } = get()
     if (!project) return false
     epoch++
     let worked = true
     try {
-      await run(project.path)
+      worked = (await run(project.path)) !== false
     } catch (error) {
       worked = false
       toast.error(failure, { description: reason(error), duration: 10_000 })
@@ -146,32 +181,82 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     return worked
   }
 
-  // Shown at once; the load after the write has the last word.
-  function save(failure: string, id: string, to: BeadChange, done: () => void): Promise<boolean> {
+  // Shown at once; the load after the write has the last word. `doing` is what failed if it does:
+  // change, or undo the change to. `done` gets the ids bd didn't refuse, unless the project was left.
+  // Nothing is said of those in `skip`, which bd had refused before: there was nothing to undo.
+  function save(
+    doing: string,
+    changes: Change[],
+    done: (saved: Set<string>) => void,
+    skip?: Set<string>
+  ): Promise<boolean> {
+    const ids = changes.flatMap((change) => change.ids)
+    const next = new Map(changes.flatMap(({ ids, to }) => ids.map((id) => [id, to])))
     set((s) => ({
-      beads: s.beads.map((b) => (b.id === id ? applied(b, to) : b))
+      beads: s.beads.map((b) => {
+        const to = next.get(b.id)
+        return to ? applied(b, to) : b
+      })
     }))
-    return write(failure, async (path) => {
-      await window.api.beads.change(path, id, to)
-      if (get().project?.path === path) done()
+    return write(`Couldn’t ${doing} ${pointedAt(ids)}`, async (path) => {
+      const answer = await window.api.beads.change(path, changes)
+      const refused = answer.filter(({ id }) => !skip?.has(id))
+      if (refused.length > 0) sayRefused(doing, refused)
+      const saved = new Set(ids.filter((id) => !skip?.has(id)))
+      for (const { id } of refused) saved.delete(id)
+      if (get().project?.path === path) done(saved)
+      return refused.length === 0
     })
   }
+
+  const sayRefused = (doing: string, refused: Refused[]): void =>
+    void toast.error(`Couldn’t ${doing} ${pointedAt(refused.map(({ id }) => id))}`, {
+      description: refusedLabel(refused),
+      duration: 10_000
+    })
 
   async function putBack(change: Made): Promise<void> {
     if (!made.includes(change)) return
     made = made.filter((one) => one !== change)
-    const { id, title, from, to } = change
-    const failure = `Couldn’t undo the change to ${id}`
-    const bead = get().beads.find((b) => b.id === id)
-    if (!bead || !stillHolds(bead, to)) {
+    const doing = 'undo the change to'
+    const now = new Map(get().beads.map((bead) => [bead.id, bead]))
+    const holds = ({ id }: { id: string }): boolean => {
+      const bead = now.get(id)
+      return bead !== undefined && stillHolds(bead, change.to)
+    }
+    const back = change.beads.filter(holds)
+    const moved = change.beads.filter((bead) => !holds(bead))
+    if (moved.length > 0) {
+      toast.error(`Couldn’t ${doing} ${pointedAt(moved.map(({ id }) => id))}`, {
+        description: `${moved.length === 1 ? 'It has' : 'They have'} changed again since.`
+      })
+    }
+    if (back.length === 0) {
       toast.dismiss(CHANGED)
-      toast.error(failure, { description: 'It has changed again since.' })
       return
     }
-    const worked = await save(failure, id, from, () =>
-      toast(undoneLabel(from, titleOf), { id: CHANGED, description: title, action: undefined })
+    const groups = together(back)
+    let answered = false
+    const worked = await save(
+      doing,
+      groups,
+      (saved) => {
+        answered = true
+        const undone = back.filter(({ id }) => saved.has(id))
+        if (undone.length === 0) {
+          toast.dismiss(CHANGED)
+          return
+        }
+        toast(
+          groups.length === 1
+            ? undoneLabel(groups[0].to, titleOf)
+            : `Undone. ${fieldLabel(change.to.field)} put back`,
+          { id: CHANGED, description: named(undone), action: undefined }
+        )
+      },
+      change.refused
     )
-    if (!worked) toast.dismiss(CHANGED)
+    if (!worked && !answered) toast.dismiss(CHANGED)
   }
 
   return {
@@ -204,34 +289,52 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       try {
         const { beads, ready } = await window.api.beads.load(project.path)
         if (started !== epoch) return
+        const here = new Set(beads.map((bead) => bead.id))
         set((s) => ({
           beads,
           ready: new Set(ready),
           loading: false,
           loaded: true,
           error: null,
-          revision: s.revision + 1
+          revision: s.revision + 1,
+          // One deleted since would keep a panel open that nobody can see.
+          ...(s.opened !== null && !here.has(s.opened) && { opened: null, expanded: false }),
+          selected: s.selected.filter((id) => here.has(id))
         }))
       } catch (error) {
         if (started === epoch) set({ loading: false, error: reason(error) })
       }
     },
-    change: async (id, to) => {
-      const bead = get().beads.find((b) => b.id === id)
-      if (!bead) return false
-      const change = { id, title: bead.title, from: reverse(bead, to), to }
+    change: async (ids, to) => {
+      const wanted = new Set(ids)
+      const found = get().beads.filter((bead) => wanted.has(bead.id))
+      if (found.length === 0) return false
+      const beads = found
+        .filter((bead) => isLong(to) || !stillHolds(bead, to))
+        .map((bead) => ({ id: bead.id, title: bead.title, from: reverse(bead, to) }))
+      if (beads.length === 0) return true
+      const change: Made = { to, beads, refused: new Set() }
+      const forgetIt = (): void => {
+        made = made.filter((one) => one !== change)
+      }
       made.push(change)
-      const worked = await save(`Couldn’t change ${id}`, id, to, () => {
+      let answered = false
+      const changes = [{ ids: beads.map(({ id }) => id), to }]
+      const worked = await save('change', changes, (saved) => {
+        answered = true
+        for (const { id } of beads) if (!saved.has(id)) change.refused.add(id)
         // Undone already, by the keyboard, before it was even saved.
         if (!made.includes(change)) return
+        change.beads = beads.filter(({ id }) => saved.has(id))
+        if (change.beads.length === 0) return forgetIt()
         toast(changeLabel(to, titleOf), {
           id: CHANGED,
-          description: to.field === 'title' ? to.value : bead.title,
+          description: to.field === 'title' ? to.value : named(change.beads),
           duration: 8000,
           action: { label: 'Undo', dismiss: false, onAction: () => void putBack(change) }
         })
       })
-      if (!worked) made = made.filter((one) => one !== change)
+      if (!answered) forgetIt()
       return worked
     },
     undo: async () => {
@@ -246,12 +349,18 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
     comment: (id, text) =>
       write('Couldn’t add the comment', (path) => window.api.beads.comment(path, id, text)),
-    show: (view) => set({ view, expanded: false }),
-    select: (selected) => set((s) => ({ selected, expanded: selected !== null && s.expanded })),
+    show: (view) => set((s) => ({ view, expanded: false, selected: justOpened(s) })),
+    openBead: (opened) =>
+      set(opened === null ? { opened, expanded: false } : { opened, selected: [opened] }),
+    select: (selected) =>
+      set((s) => ({
+        selected,
+        opened: s.opened !== null && selected.length === 1 ? selected[0] : s.opened
+      })),
     setExpanded: (expanded) => set({ expanded }),
     setDraft: (id, text) => set((s) => ({ drafts: { ...s.drafts, [id]: text } })),
     setEdit: (key, edit) => set((s) => ({ edits: { ...s.edits, [key]: edit } })),
-    setLayout: (layout) => set({ layout }),
+    setLayout: (layout) => set((s) => ({ layout, selected: justOpened(s) })),
     setQuery: (query) => set({ query }),
     setFilters: (filters) => set({ filters })
   }

@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { IpcResult } from '@shared/api'
-import type { BeadChange, NewBead, Project, SettingsSection, Theme } from '@shared/types'
+import type { Change, NewBead, Project, SettingsSection, Theme } from '@shared/types'
 import { change, comment, create, load, me, memories, show, sync, unsent } from './bd'
 import { forgetProject, knownProject, listProjects, openProject } from './projects'
 import { getSettings, setTheme } from './settings'
@@ -57,8 +57,8 @@ export function registerIpc(): void {
   handle('beads:create', (_event, project: string, bead: NewBead) =>
     create(knownProject(project), bead)
   )
-  handle('beads:change', (_event, project: string, id: string, to: BeadChange) =>
-    change(knownProject(project), id, to)
+  handle('beads:change', (_event, project: string, changes: Change[]) =>
+    change(knownProject(project), changes)
   )
   handle('beads:comment', (_event, project: string, id: string, text: string) =>
     comment(knownProject(project), id, text)

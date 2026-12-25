@@ -237,6 +237,10 @@ export function statusesIn(beads: Bead[], chosen: string[]): Choice[] {
   return inOrder(counts.keys()).map((value) => ({ value, count: counts.get(value) ?? 0 }))
 }
 
+// The value they all have, or undefined.
+export const shared = <T>([first, ...rest]: T[]): T | undefined =>
+  rest.every((value) => value === first) ? first : undefined
+
 // Everyone with a bead or who wrote one, and how many they have.
 export function peopleIn(beads: Bead[]): Choice[] {
   const counts = new Map<string, number>()
@@ -275,10 +279,13 @@ export function beadsIn(
   })
 }
 
-// The epics a bead can go in, by title: not itself or one inside it, which would make a loop. The
-// parent it has is among them, whatever it is.
-export function parentsFor({ id, parent }: Bead, { byId, children }: Index): Bead[] {
-  const inside = new Set([id, ...descendants(id, children).map((bead) => bead.id)])
+// The epics some beads can go in, by title: not one of them or one inside them, which would make a
+// loop. The parent they share is among them, whatever it is.
+export function parentsFor(beads: Bead[], { byId, children }: Index): Bead[] {
+  const inside = new Set(
+    beads.flatMap(({ id }) => [id, ...descendants(id, children).map((bead) => bead.id)])
+  )
+  const parent = shared(beads.map((bead) => bead.parent))
   return [...byId.values()]
     .filter(
       (bead) =>

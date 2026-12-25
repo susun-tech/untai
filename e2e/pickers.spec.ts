@@ -31,7 +31,7 @@ const slow = { timeout: 30_000 }
 test('a type is chosen and undone', async () => {
   const { page } = t
   const type = panel().getByRole('combobox', { name: 'Type' })
-  await card(bare).click()
+  await card(bare).dblclick()
   await expect(type).toHaveText('Task')
   await type.click()
   await page.getByRole('option', { name: 'Bug' }).click()
@@ -46,7 +46,7 @@ test('a type is chosen and undone', async () => {
 test('a bead is put in an epic, moved and taken out, and an epic can’t go inside itself', async () => {
   const { page } = t
   const picker = panel().getByRole('button', { name: /^Epic:/ })
-  await card(bare).click()
+  await card(bare).dblclick()
   await expect(picker).toHaveAccessibleName('Epic: none')
   await picker.click()
   await expect(page.getByRole('option')).toHaveText([/^Billing/, /^Refunds/])

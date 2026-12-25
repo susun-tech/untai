@@ -35,7 +35,7 @@ test('a change made in a terminal shows up by itself', async () => {
 test('an open bead says when it was created, and when it was started once it has been', async () => {
   const year = new Date().getFullYear()
   const dates = t.page.getByRole('complementary').locator('dl')
-  await card(picker).click()
+  await card(picker).dblclick()
   await expect(dates).toHaveText(new RegExp(`^Created.*${year} by .+Updated.*${year}$`))
   await expect(dates).not.toContainText('Started')
   ledger.bd('update', picker, '--status=in_progress')
@@ -77,7 +77,7 @@ test('text that starts with a hyphen survives a new bead and a comment', async (
   expect(ledger.get(id)).toMatchObject({ priority: 1, title: '--Totals are wrong' })
   expect(ledger.get(id).description?.trim()).toBe('- first\n- second')
 
-  await made.click()
+  await made.dblclick()
   const panel = t.page.getByRole('complementary')
   await expect(panel.getByRole('listitem')).toHaveCount(2)
   await panel.getByLabel('Add a comment').fill('--seen it too')
@@ -100,7 +100,7 @@ test('a click on empty space closes the open bead, and keeps a comment being wri
   const empty = (await column('In progress').boundingBox())!
   await t.page.mouse.click(empty.x + 60, empty.y + 500)
   await expect(panel).toHaveCount(0)
-  await card(webhook).click()
+  await card(webhook).dblclick()
   await expect(panel.getByLabel('Add a comment')).toHaveValue('half a thought')
   // Another card opens in its place.
   await card(model).click()
@@ -114,7 +114,7 @@ test('an open bead sits beside its card, and expands and shrinks', async () => {
   ledger.bd('close', webhook)
   await t.page.getByRole('button', { name: /^All beads/ }).click()
   const closed = column('Closed').locator(`[data-bead="${webhook}"]`)
-  await closed.click()
+  await closed.dblclick()
   const panel = t.page.getByRole('complementary', { name: webhook })
   await expect(panel).toBeVisible()
   const beside = await box(closed)
@@ -137,7 +137,7 @@ test('an open bead sits beside its card, and expands and shrinks', async () => {
   expect((await box(panel)).x).toBeCloseTo(side.x, 0)
   await t.page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
-  await card(model).click()
+  await card(model).dblclick()
 })
 
 test('the hierarchy nests beads, folds, and opens one by mouse or keyboard', async () => {
@@ -150,11 +150,21 @@ test('the hierarchy nests beads, folds, and opens one by mouse or keyboard', asy
   await expect(row('Schedule picker')).toBeVisible()
   await expect(t.page.getByRole('complementary', { name: model })).toBeVisible()
 
-  await card(picker).click()
+  await card(picker).dblclick()
   await expect(t.page.getByRole('complementary', { name: picker })).toBeVisible()
+  // The open panel follows the arrows, and once it is closed they only select.
   await t.page.keyboard.press('ArrowUp')
-  await t.page.keyboard.press('Enter')
   await expect(t.page.getByRole('complementary', { name: model })).toBeVisible()
+  await t.page.keyboard.press('Escape')
+  await t.page.keyboard.press('ArrowDown')
+  await expect(row('Schedule picker')).toHaveAttribute('aria-selected', 'true')
+  // A letter finds a row without selecting it.
+  await t.page.keyboard.press(model.replace('ldg-', '')[0])
+  await expect(row('Schedule picker')).toHaveAttribute('aria-selected', 'true')
+  await card(picker).click()
+  await expect(t.page.getByRole('complementary')).toHaveCount(0)
+  await t.page.keyboard.press('Enter')
+  await expect(t.page.getByRole('complementary', { name: picker })).toBeVisible()
 
   // A match keeps its parent, to show where it belongs.
   await t.page.getByRole('searchbox').fill('picker')

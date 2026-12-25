@@ -26,7 +26,7 @@ test('a bead is assigned, to someone new too, and unassigned', async () => {
     expect.poll(() => ledger.get(free).assignee, { timeout: 30_000 }).toBe(name)
   const picker = page.getByRole('complementary').getByRole('button', { name: /^Assignee:/ })
 
-  await page.locator(`[data-bead="${free}"]`).click()
+  await page.locator(`[data-bead="${free}"]`).dblclick()
   await expect(picker).toHaveText('Unassigned')
   // Closed without choosing, the focus goes to the button and not back to the card.
   await picker.click()
@@ -56,7 +56,7 @@ test('a bead is assigned, to someone new too, and unassigned', async () => {
 test('a bead someone has in progress stays theirs, and says why', async () => {
   const { page } = t
   const picker = page.getByRole('complementary').getByRole('button', { name: /^Assignee:/ })
-  await page.locator(`[data-bead="${held}"]`).click()
+  await page.locator(`[data-bead="${held}"]`).dblclick()
   await picker.click()
   await page.getByRole('option', { name: 'Unassigned' }).click()
   await expect(page.getByText(/held by "Dewi"/).first()).toBeVisible()

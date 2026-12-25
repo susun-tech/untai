@@ -33,7 +33,7 @@ test('each change says what it did, and its notice or the keyboard takes it back
   const { page } = t
   const panel = page.getByRole('complementary')
   const picker = panel.getByRole('button', { name: /^Assignee:/ })
-  await card(webhook).click()
+  await card(webhook).dblclick()
   await picker.click()
   await page.getByRole('option', { name: 'Unassigned' }).click()
   await expect(said('Unassigned')).toBeVisible()
@@ -44,7 +44,7 @@ test('each change says what it did, and its notice or the keyboard takes it back
   await saved(webhook, { assignee: 'Dewi' })
 
   // Two changes, taken back last first.
-  await card(model).click()
+  await card(model).dblclick()
   await panel.getByRole('combobox', { name: 'Priority' }).click()
   await page.getByRole('option', { name: 'P0 Critical' }).click()
   await expect(said('Priority set to P0 Critical')).toBeVisible()

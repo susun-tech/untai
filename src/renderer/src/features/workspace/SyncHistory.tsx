@@ -92,13 +92,13 @@ function Sync({
 
 function Beads({ title, beads }: { title: string; beads: ChangedBead[] }): React.JSX.Element {
   const all = useWorkspace((s) => s.beads)
-  const select = useWorkspace((s) => s.select)
+  const openBead = useWorkspace((s) => s.openBead)
   const here = useMemo(() => new Set(all.map((bead) => bead.id)), [all])
   return (
     <Section title={title}>
       {beads.map((bead) => (
         <li key={bead.id}>
-          <ChangeRow bead={bead} onOpen={here.has(bead.id) ? () => select(bead.id) : undefined} />
+          <ChangeRow bead={bead} onOpen={here.has(bead.id) ? () => openBead(bead.id) : undefined} />
         </li>
       ))}
     </Section>

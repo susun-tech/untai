@@ -210,7 +210,7 @@ test('the README’s screenshots', async () => {
   await expect(page.locator(`[data-bead="${webhook}"]`)).toBeVisible()
   await shoot('board')
 
-  await page.locator(`[data-bead="${webhook}"]`).click()
+  await page.locator(`[data-bead="${webhook}"]`).dblclick()
   await expect(page.getByRole('complementary')).toContainText('server was restarting')
   await shoot('bead')
   await page.keyboard.press('Escape')

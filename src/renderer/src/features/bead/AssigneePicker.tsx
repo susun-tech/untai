@@ -1,6 +1,6 @@
 import type { Bead } from '@shared/types'
 import { ChevronDownIcon, UserIcon, UserPlusIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentProps } from 'react'
 import {
   Combobox,
   ComboboxContent,
@@ -10,7 +10,8 @@ import {
   ComboboxList,
   ComboboxTrigger
 } from '@renderer/components/ui-sdk/combobox'
-import { peopleIn } from '@renderer/features/board/model'
+import { peopleIn, shared } from '@renderer/features/board/model'
+import { useMe } from '@renderer/store/identity'
 import { useWorkspace } from '@renderer/store/workspace'
 
 const NOBODY = 'nobody'
@@ -18,22 +19,52 @@ const keyOf = (name: string | undefined): string => (name ? `person:${name}` : N
 const nameOf = (key: string): string => (key === NOBODY ? '' : key.slice('person:'.length))
 
 export function AssigneePicker({ bead }: { bead: Bead }): React.JSX.Element {
+  return (
+    <AssigneeChoices
+      beads={[bead]}
+      aria-label={`Assignee: ${bead.assignee || 'Unassigned'}`}
+      className="focus-ring flex h-7 max-w-56 cursor-default items-center gap-1.5 rounded-[5px] border border-line bg-surface pr-1.5 pl-2 text-[13px] whitespace-nowrap select-none"
+    >
+      <UserIcon className="size-3.5 shrink-0 text-muted" />
+      <span className={bead.assignee ? 'truncate' : 'truncate text-muted'}>
+        {bead.assignee || 'Unassigned'}
+      </span>
+      <ChevronDownIcon className="size-4 shrink-0 text-muted" />
+    </AssigneeChoices>
+  )
+}
+
+// The rest of the props are the button's.
+export function AssigneeChoices({
+  beads: chosen,
+  ...trigger
+}: { beads: Bead[] } & ComponentProps<typeof ComboboxTrigger>): React.JSX.Element {
   const beads = useWorkspace((s) => s.beads)
   const change = useWorkspace((s) => s.change)
-  const people = useMemo(() => peopleIn(beads), [beads])
+  const me = useMe()
+  const people = useMemo(() => {
+    const all = peopleIn(beads)
+    const mine = me ? [all.find(({ value }) => value === me) ?? { value: me, count: 0 }] : []
+    return [...mine, ...all.filter(({ value }) => value !== me)]
+  }, [beads, me])
+  const current = shared(chosen.map((bead) => bead.assignee ?? ''))
   const [button, setButton] = useState<HTMLButtonElement | null>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
 
   const assign = (name: string): void => {
-    if (name !== (bead.assignee ?? '')) void change(bead.id, { field: 'assignee', value: name })
+    if (name === current) return
+    const ids = chosen.map((bead) => bead.id)
+    void change(ids, { field: 'assignee', value: name })
   }
 
   return (
     <Combobox
       autoHighlight
       container={document.body}
-      value={keyOf(bead.assignee)}
+      // A press outside it only closes it, and leaves the beads selected.
+      modal={chosen.length > 1 ? 'pointer' : false}
+      value={current === undefined ? null : keyOf(current)}
       onValueChange={(key) => key && assign(nameOf(key))}
       itemToLabel={(key) => nameOf(key) || 'Unassigned'}
       query={query}
@@ -45,17 +76,7 @@ export function AssigneePicker({ bead }: { bead: Bead }): React.JSX.Element {
       }}
       onOpenChangeComplete={(shown) => !shown && button?.focus()}
     >
-      <ComboboxTrigger
-        ref={setButton}
-        aria-label={`Assignee: ${bead.assignee || 'Unassigned'}`}
-        className="focus-ring flex h-7 max-w-56 cursor-default items-center gap-1.5 rounded-[5px] border border-line bg-surface pr-1.5 pl-2 text-[13px] whitespace-nowrap select-none"
-      >
-        <UserIcon className="size-3.5 shrink-0 text-muted" />
-        <span className={bead.assignee ? 'truncate' : 'truncate text-muted'}>
-          {bead.assignee || 'Unassigned'}
-        </span>
-        <ChevronDownIcon className="size-4 shrink-0 text-muted" />
-      </ComboboxTrigger>
+      <ComboboxTrigger ref={setButton} {...trigger} />
       <ComboboxContent anchor={button} align="start" aria-label="People" className="w-60">
         <ComboboxInput autoFocus aria-label="Search people" placeholder="Assign to…" />
         <ComboboxList>
@@ -67,6 +88,7 @@ export function AssigneePicker({ bead }: { bead: Bead }): React.JSX.Element {
               <span className="truncate" title={value}>
                 {value}
               </span>
+              {value === me && <span className="ml-1.5 shrink-0 text-muted">you</span>}
               <span
                 title={`Has ${count} beads`}
                 className="ml-auto pl-4 text-[12px] text-muted tabular-nums"

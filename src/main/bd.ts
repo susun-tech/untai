@@ -5,12 +5,13 @@ import { accessSync, constants, statSync } from 'fs'
 import { homedir } from 'os'
 import { delimiter, isAbsolute, join } from 'path'
 import type {
-  BeadChange,
   BeadDetail,
   Memory,
   Bead,
+  Change,
   NewBead,
   ProjectData,
+  Refused,
   SyncReport,
   SyncResult,
   Unsent
@@ -28,6 +29,7 @@ import {
   isAtLeast,
   isText,
   parseVersion,
+  refusedIn,
   replacedIn,
   sentOf,
   sharedTitles,
@@ -220,16 +222,82 @@ export async function create(project: string, bead: NewBead): Promise<string> {
   return (JSON.parse(out) as Bead).id
 }
 
-export async function change(project: string, id: string, to: BeadChange): Promise<void> {
+class RefusedError extends Error {
+  constructor(readonly refused: Refused[]) {
+    super(refused[0].reason)
+  }
+}
+
+// Says which beads bd refused. The others are changed.
+export async function change(project: string, changes: Change[]): Promise<Refused[]> {
+  const [first] = changes
+  if (!first || changes.some(({ ids }) => ids.length === 0)) throw new Error('No beads to change.')
+  if (changes.some(({ to }) => isText(to))) {
+    if (changes.length > 1 || first.ids.length > 1)
+      throw new Error('Text is changed one bead at a time.')
+    await rewrite(project, first.ids[0], first.to as TextChange)
+    return []
+  }
+  const commands = changes.map(commandFor)
+  try {
+    // One turn, so nothing else is saved in between. One refused is a write that failed, for a quit
+    // that waits on them (`saved`).
+    await written(project, async () => {
+      const refused = await sendAll(project, commands)
+      if (refused.length > 0) throw new RefusedError(refused)
+    })
+    return []
+  } catch (error) {
+    if (error instanceof RefusedError) return error.refused
+    throw error
+  }
+}
+
+interface Command {
+  ids: string[]
+  flags: string[]
   // Closing has its own command, which refuses while something still blocks the bead.
-  if (to.field === 'status' && to.value === 'closed')
-    await write(
-      project,
-      ['close', checkedId(id), ...(to.reason ? ['--reason-file=-'] : [])],
-      to.reason
-    )
-  else if (isText(to)) await rewrite(project, id, to)
-  else await write(project, ['update', checkedId(id), ...changeFlags(to)])
+  closes: boolean
+  input?: string
+}
+
+function commandFor({ ids, to }: Change): Command {
+  ids.forEach(checkedId)
+  if (to.field !== 'status' || to.value !== 'closed')
+    return { ids, flags: changeFlags(to), closes: false }
+  return { ids, flags: to.reason ? ['--reason-file=-'] : [], closes: true, input: to.reason }
+}
+
+async function sendAll(project: string, commands: Command[]): Promise<Refused[]> {
+  const refused: Refused[] = []
+  for (const command of commands) refused.push(...(await send(project, command)))
+  // Some may close now that another of them, which blocked them or was inside them, has.
+  const names = new Set(refused.map(({ id }) => id))
+  const closing = commands.filter(({ closes }) => closes)
+  const again = closing
+    .map((command) => ({ ...command, ids: command.ids.filter((id) => names.has(id)) }))
+    .filter(({ ids }) => ids.length > 0)
+  const left = new Set(again.flatMap(({ ids }) => ids))
+  if (left.size === 0 || left.size === closing.flatMap(({ ids }) => ids).length) return refused
+  return [...refused.filter(({ id }) => !left.has(id)), ...(await sendAll(project, again))]
+}
+
+// A command that fails as a whole refuses every bead in it, and the next one still runs.
+async function send(project: string, command: Command): Promise<Refused[]> {
+  const { ids, flags, closes, input } = command
+  const args = [closes ? 'close' : 'update', ...ids, ...flags, '--json']
+  const { code, stdout, stderr } = await run(project, args, 0, input)
+  if (code === 0) return []
+  const refused = refusedIn(stderr)
+  if (refused.length > 0) return refused
+  // Closing gives up on all of them for one it can't find.
+  if (closes && ids.length > 1) {
+    const each: Refused[] = []
+    for (const id of ids) each.push(...(await send(project, { ...command, ids: [id] })))
+    return each
+  }
+  const reason = failureMessage(stdout, stderr)
+  return ids.map((id) => ({ id, reason }))
 }
 
 // Reads the text first, and the revision has bd refuse if the bead changes between the two.

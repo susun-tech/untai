@@ -100,7 +100,7 @@ function Text({
     const value = edit.text.trimEnd()
     if (edit.text === text || value === text) return stop()
     setSaving(true)
-    if (await change(id, { field, value, from: text })) {
+    if (await change([id], { field, value, from: text })) {
       onSaved(value)
       stop()
     }

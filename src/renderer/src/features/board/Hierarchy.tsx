@@ -20,6 +20,7 @@ export function Hierarchy({
   searching: boolean
 }): React.JSX.Element {
   const select = useWorkspace((s) => s.select)
+  const openBead = useWorkspace((s) => s.openBead)
   const selected = useWorkspace((s) => s.selected)
   const branches = useMemo(() => branchesOf(nodes), [nodes])
   const [startOpen, setStartOpen] = useState(searching || branches.length <= FEW)
@@ -42,9 +43,15 @@ export function Hierarchy({
       )}
       <Tree
         aria-label="Hierarchy"
-        value={selected}
-        onValueChange={(id) => id && select(id)}
-        onAction={(id) => select(id)}
+        activation="automatic"
+        value={selected[0] ?? null}
+        onValueChange={(id, { event }) => {
+          // Typing a letter finds a row, and leaves the open bead as it is.
+          const typed = event instanceof KeyboardEvent && /^\S$/.test(event.key)
+          if (id && !typed) select([id])
+        }}
+        // It runs for a press as well, which only selects.
+        onAction={(id, { event }) => event instanceof KeyboardEvent && openBead(id)}
         expandOnPress={false}
         expanded={expanded}
         onExpandedChange={(next) => {
@@ -71,6 +78,7 @@ function FoldButton({ label, onClick }: { label: string; onClick: () => void }):
 }
 
 function Nodes({ nodes, index }: { nodes: TreeNode[]; index: Index }): React.JSX.Element[] {
+  const openBead = useWorkspace((s) => s.openBead)
   return nodes.map(({ bead, context, children }) => {
     const progress = index.progress.get(bead.id)
     return (
@@ -79,16 +87,22 @@ function Nodes({ nodes, index }: { nodes: TreeNode[]; index: Index }): React.JSX
         value={bead.id}
         className="outline-none [&:focus-visible>[data-bead]]:outline-2 [&:focus-visible>[data-bead]]:-outline-offset-2 [&:focus-visible>[data-bead]]:outline-accent"
       >
-        <StatusMenu bead={bead}>
+        <StatusMenu beads={[bead]}>
           <TreeItemLabel
             data-bead={bead.id}
+            onDoubleClick={({ target }) => {
+              if (!(target as Element).closest('[data-fold]')) openBead(bead.id)
+            }}
             className={cn(
               'flex h-8 cursor-pointer items-center gap-2 rounded-[6px] pr-2 pl-1 select-none hover:bg-ink/5 data-highlighted:bg-ink/5 data-selected:bg-accent/12',
               context && 'text-muted'
             )}
           >
             {children.length > 0 ? (
-              <TreeItemIndicator className="group/fold flex size-5 shrink-0 items-center justify-center rounded-[4px] text-muted hover:bg-ink/10 hover:text-ink">
+              <TreeItemIndicator
+                data-fold
+                className="group/fold flex size-5 shrink-0 items-center justify-center rounded-[4px] text-muted hover:bg-ink/10 hover:text-ink"
+              >
                 <ChevronRightIcon
                   aria-hidden
                   className="size-3.5 transition-transform duration-150 group-data-expanded/fold:rotate-90 motion-reduce:transition-none"

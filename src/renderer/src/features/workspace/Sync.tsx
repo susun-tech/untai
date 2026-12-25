@@ -58,7 +58,7 @@ function Changes({
 }): React.JSX.Element {
   // Goes up once a write or a sync has been read back.
   const revision = useWorkspace((s) => s.revision)
-  const select = useWorkspace((s) => s.select)
+  const openBead = useWorkspace((s) => s.openBead)
   const sync = useSyncing((s) => s.sync)
   const [unsent, setUnsent] = useState<Unsent | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -102,7 +102,7 @@ function Changes({
                   bead.kind === 'removed'
                     ? undefined
                     : () => {
-                        select(bead.id)
+                        openBead(bead.id)
                         onClose()
                       }
                 }

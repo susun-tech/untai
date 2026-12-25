@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   TYPES,
   agoLabel,
@@ -6,7 +6,8 @@ import {
   dateLabel,
   momentsLabel,
   statusLabel,
-  undoneLabel
+  undoneLabel,
+  refusedLabel
 } from './labels'
 
 it('names a status or a type bd has and Untai does not list', () => {
@@ -61,4 +62,22 @@ it('says the year of a chart’s moments unless they are all in this one', () =>
     expect(labels(unit, 2025, 2026)[1]).toContain('2026')
   }
   expect(labels('week', 2026)[0]).toMatch(/^Week of /)
+})
+
+describe('refusedLabel', () => {
+  it('gives the reason of one as it is', () => {
+    expect(refusedLabel([{ id: 'a-1', reason: 'cannot close a-1: blocked' }])).toBe(
+      'cannot close a-1: blocked'
+    )
+  })
+
+  it('names every one first, then each reason once', () => {
+    const held = (id: string): { id: string; reason: string } => ({
+      id,
+      reason: `cannot reassign ${id}: held by "Dewi"`
+    })
+    expect(
+      refusedLabel([held('a-1'), held('a-1.2'), { id: 'a-3', reason: 'no a-31 or a-3.' }])
+    ).toBe('a-1, a-1.2, a-3\ncannot reassign it: held by "Dewi"\nno a-31 or it.')
+  })
 })

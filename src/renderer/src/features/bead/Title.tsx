@@ -17,7 +17,7 @@ export function Title({ bead }: { bead: Bead }): React.JSX.Element {
   const finish = (key: 'Enter' | 'Escape' | null): void => {
     const value = edit?.text.replace(/\s*\n\s*/g, ' ').trim()
     if (edit && value && key !== 'Escape' && value !== edit.from)
-      void change(bead.id, { field: 'title', value, from: edit.from })
+      void change([bead.id], { field: 'title', value, from: edit.from })
     setByKey(key !== null)
     setEdit(null)
   }

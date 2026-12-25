@@ -34,7 +34,7 @@ const closedLast = (a: Bead, b: Bead): number =>
 
 function Content({ onClose }: { onClose: () => void }): React.JSX.Element {
   const beads = useWorkspace((s) => s.beads)
-  const select = useWorkspace((s) => s.select)
+  const openBead = useWorkspace((s) => s.openBead)
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
   const sorted = useMemo(() => beads.toSorted(closedLast), [beads])
@@ -59,7 +59,7 @@ function Content({ onClose }: { onClose: () => void }): React.JSX.Element {
         onValueChange={setPicked}
         onAction={(id) => {
           onClose()
-          select(id)
+          openBead(id)
         }}
       >
         <div className="flex h-11 items-center gap-2 border-b border-line px-3 text-muted">

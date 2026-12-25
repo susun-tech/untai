@@ -6,6 +6,7 @@ import type {
   FieldChange,
   LongText,
   Memory,
+  Refused,
   Replaced,
   SyncReport,
   SyncResult,
@@ -23,6 +24,19 @@ export function isAtLeast(version: string, min: string): boolean {
   const b = min.split('.').map(Number)
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]
   return true
+}
+
+// The beads bd wouldn't change, which it names in a line of JSON at the end of stderr. The others it
+// was given are changed all the same.
+export function refusedIn(stderr: string): Refused[] {
+  try {
+    const { failed } = JSON.parse(stderr.trim().split('\n').at(-1)!) as {
+      failed?: { id: string; error: string }[]
+    }
+    return (failed ?? []).map(({ id, error }) => ({ id, reason: error }))
+  } catch {
+    return []
+  }
 }
 
 // With --json, bd reports most failures as an object on stdout and prints the rest to stderr.
@@ -219,8 +233,12 @@ export function changeFlags(change: BeadChange): string[] {
     return [`--parent=${value && checkedId(value)}`]
   if (field === 'priority' && Number.isInteger(value) && value >= 0 && value <= 4)
     return [`--priority=${value}`]
-  if (field === 'assignee' && typeof value === 'string' && ASSIGNEE.test(value))
-    return [`--assignee=${value}`]
+  if (field === 'assignee' && typeof value === 'string' && ASSIGNEE.test(value)) {
+    const { takenFrom } = change
+    if (takenFrom === undefined) return [`--assignee=${value}`]
+    if (typeof takenFrom === 'string' && ASSIGNEE.test(takenFrom))
+      return [`--assignee=${value}`, '--force', `--if-assignee=${takenFrom}`]
+  }
   if (field === 'title' && typeof value === 'string' && LINE.test(value))
     return [`--title=${value}`]
   if (field === 'description' && typeof value === 'string')

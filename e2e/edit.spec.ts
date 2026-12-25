@@ -38,7 +38,7 @@ const slow = { timeout: 30_000 }
 test('a title is edited with Enter or by leaving it, and Escape or nothing leaves it be', async () => {
   const { page } = t
   const field = panel().getByRole('textbox', { name: 'Title' })
-  await card(model).click()
+  await card(model).dblclick()
   await press('Edit title')
   await expect(field).toBeFocused()
   await field.fill('--Schedule "model", again')
@@ -74,7 +74,7 @@ test('a title is edited with Enter or by leaving it, and Escape or nothing leave
 test('a description is written, edited, emptied and undone', async () => {
   const { page } = t
   const field = panel().getByRole('textbox', { name: 'Description' })
-  await card(bare).click()
+  await card(bare).dblclick()
   await press('Add description')
   await expect(field).toBeFocused()
   await field.fill('- first\n- second')
@@ -103,12 +103,12 @@ test('a description is written, edited, emptied and undone', async () => {
 test('a description half written is kept, and never silently replaces someone else’s', async () => {
   const { page } = t
   const field = panel().getByRole('textbox', { name: 'Description' })
-  await card(model).click()
+  await card(model).dblclick()
   await press('Edit description')
   await field.fill('Mine')
   await page.keyboard.press('Escape')
   await expect(panel()).toHaveCount(0)
-  await card(model).click()
+  await card(model).dblclick()
   await expect(field).toHaveValue('Mine')
 
   ledger.bd('update', model, '--description=Theirs')
@@ -131,7 +131,7 @@ test('a description half written is kept, and never silently replaces someone el
 test('labels are ticked, made and taken off', async () => {
   const { page } = t
   const picker = panel().getByRole('button', { name: /^Labels:/ })
-  await card(webhook).click()
+  await card(webhook).dblclick()
   await picker.click()
   await expect(page.getByRole('option')).toHaveText([/^api/, /^backend/, /^payments/])
   await page.getByRole('option', { name: 'backend' }).click()
@@ -164,7 +164,7 @@ for (const [field, label] of [
     const { page } = t
     const box = panel().getByRole('textbox', { name: label, exact: true })
     const name = label.toLowerCase()
-    await card(webhook).click()
+    await card(webhook).dblclick()
     await press(`Add ${name}`)
     await expect(box).toBeFocused()
     await box.fill(`--${name} "one"\n- two`)
@@ -192,7 +192,7 @@ for (const [field, label] of [
 test('two texts of a bead are edited at once, and notes added meanwhile are not lost', async () => {
   const design = panel().getByRole('textbox', { name: 'Design' })
   const notes = panel().getByRole('textbox', { name: 'Notes' })
-  await card(bare).click()
+  await card(bare).dblclick()
   await press('Add design')
   await design.fill('My design')
   await press('Add notes')

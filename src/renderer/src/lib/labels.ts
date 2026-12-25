@@ -1,4 +1,11 @@
-import type { BeadChange, ChangedBead, FieldChange, Replaced, SyncReport } from '@shared/types'
+import type {
+  BeadChange,
+  ChangedBead,
+  FieldChange,
+  Replaced,
+  SyncReport,
+  Refused
+} from '@shared/types'
 
 export const PRIORITIES = [
   { value: '0', label: 'P0 Critical' },
@@ -42,6 +49,16 @@ export const undoneLabel = (back: BeadChange, titleOf?: (id: string) => string):
     ? `Undone. ${fieldLabel(back.field)} put back`
     : `Undone. ${changeLabel(back, titleOf)}`
 
+// Which beads bd refused, then why, each reason once. bd writes the bead's own id into most reasons.
+export function refusedLabel(refused: Refused[]): string {
+  if (refused.length === 1) return refused[0].reason
+  const reasons = refused.map(({ id, reason }) => {
+    const itself = new RegExp(`(?<![\\w.-])${id.replaceAll('.', '\\.')}(?![\\w-]|\\.\\w)`, 'g')
+    return reason.replace(itself, 'it')
+  })
+  return [refused.map(({ id }) => id).join(', '), ...new Set(reasons)].join('\n')
+}
+
 const FIELDS: Record<string, string> = {
   issue_type: 'Type',
   close_reason: 'Reason for closing',
@@ -77,7 +94,7 @@ export const KINDS: Record<ChangedBead['kind'], string> = {
   modified: 'Edited'
 }
 
-const counted = (count: number, one: string, many = `${one}s`): string =>
+export const counted = (count: number, one: string, many = `${one}s`): string =>
   `${count} ${count === 1 ? one : many}`
 
 // 3 beads and 1 memory brought in, 2 beads sent

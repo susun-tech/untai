@@ -21,7 +21,9 @@ test.afterAll(async () => {
   ledger?.remove()
 })
 
-const cards = (): Locator => t.page.getByRole('region', { name: 'Open' }).locator('[data-bead]')
+// A column of the board, or a group of the list.
+const open = (): Locator => t.page.getByLabel('Open', { exact: true })
+const cards = (): Locator => open().locator('[data-bead]')
 
 test('beads filter by several things at once, and sort', async () => {
   const { page } = t
@@ -46,7 +48,7 @@ test('beads filter by several things at once, and sort', async () => {
   await expect(cards()).toHaveCount(3)
 
   // By keyboard alone, with a bead open, which Escape and Backspace here leave as they are.
-  await cards().first().click()
+  await cards().first().dblclick()
   await page.getByRole('button', { name: 'Filter', exact: true }).focus()
   await page.keyboard.press('Enter')
   await page.keyboard.type('overd')
@@ -90,10 +92,9 @@ test('the list says who wrote a bead, who has it, and when it was made and chang
   const { page } = t
   const author = JSON.parse(ledger.bd('list', '--json', '--brief', '--readonly'))[0].created_by
   await page.getByRole('button', { name: 'List', exact: true }).click()
-  const open = page.getByRole('region', { name: 'Open' })
   for (const label of ['Author', 'Assignee', 'Created', 'Updated'])
-    await expect(open.getByText(label, { exact: true })).toBeVisible()
-  const row = open.locator('[data-bead]', { hasText: 'Add a logo' })
+    await expect(open().getByText(label, { exact: true })).toBeVisible()
+  const row = open().locator('[data-bead]', { hasText: 'Add a logo' })
   await expect(row.getByText(author, { exact: true })).toBeVisible()
   await expect(row.getByText('Dewi', { exact: true })).toBeVisible()
   await expect(row.getByText(/^this minute$|^\d+ min\. ago$/)).toHaveCount(2)
@@ -101,8 +102,7 @@ test('the list says who wrote a bead, who has it, and when it was made and chang
 
 test('the headings of the list sort it, in step with the Sort button', async () => {
   const { page } = t
-  const heading = (name: RegExp): Locator =>
-    page.getByRole('region', { name: 'Open' }).getByRole('button', { name })
+  const heading = (name: RegExp): Locator => open().getByRole('button', { name })
   const sortedBy = (name: string): Locator => page.getByRole('button', { name: `Sort: ${name}` })
 
   // A bead nobody has stays below the ones somebody has, both ways.
@@ -151,7 +151,7 @@ test('sorting a list scrolled down goes back to the start of the group in view',
   // An import isn't seen by itself.
   ledger.bd('import', file)
   await page.getByRole('button', { name: 'Refresh' }).click()
-  const started = page.getByRole('region', { name: 'In progress' })
+  const started = page.getByRole('group', { name: 'In progress' })
   await expect(started.locator('[data-bead]')).toHaveCount(80)
 
   const fromTop = (): Promise<number> =>

@@ -11,6 +11,7 @@ import {
   inputOf,
   isAtLeast,
   parseVersion,
+  refusedIn,
   replacedIn,
   sentOf,
   sharedTitles,
@@ -46,6 +47,26 @@ describe('failureMessage', () => {
   })
 })
 
+describe('refusedIn', () => {
+  it('names each bead bd would not change, and why', () => {
+    const line =
+      '{"error":"2 of 3 issues failed to update","failed":[{"id":"a-1","error":"held by \\"Dewi\\""},{"id":"a-2","error":"no issue found"}],"schema_version":1}'
+    expect(
+      refusedIn(`cannot reassign a-1: held by "Dewi"\nError resolving a-2\n${line}\n`)
+    ).toEqual([
+      { id: 'a-1', reason: 'held by "Dewi"' },
+      { id: 'a-2', reason: 'no issue found' }
+    ])
+  })
+
+  it('names none when bd failed for another reason', () => {
+    expect(refusedIn('')).toEqual([])
+    expect(refusedIn('Error: database is locked\n')).toEqual([])
+    expect(refusedIn('{"error":"no workspace"}')).toEqual([])
+    expect(refusedIn('null')).toEqual([])
+  })
+})
+
 describe('checkedId', () => {
   it('takes ids and refuses flags', () => {
     expect(checkedId('my-app-6b8.1.2')).toBe('my-app-6b8.1.2')
@@ -58,6 +79,12 @@ describe('changeFlags', () => {
   it('takes an assignee, whatever the name starts with, or nobody', () => {
     expect(changeFlags({ field: 'assignee', value: 'Ana Lim' })).toEqual(['--assignee=Ana Lim'])
     expect(changeFlags({ field: 'assignee', value: '--db' })).toEqual(['--assignee=--db'])
+    expect(changeFlags({ field: 'assignee', value: '', takenFrom: 'Ana' })).toEqual([
+      '--assignee=',
+      '--force',
+      '--if-assignee=Ana'
+    ])
+    expect(() => changeFlags({ field: 'assignee', value: '', takenFrom: 'Ana\n' })).toThrow()
     expect(changeFlags({ field: 'assignee', value: '' })).toEqual(['--assignee='])
   })
 

@@ -31,11 +31,11 @@ export function Board({
   const selected = useWorkspace((s) => s.selected)
   const [drag, setDrag] = useState<{ bead: Bead; over: string | null } | null>(null)
   // Beside an open bead only whole columns show, or the board looks as if it runs under the panel.
-  const whole = selected !== null
+  const whole = useWorkspace((s) => s.opened !== null)
 
   const move = (bead: Bead, status: string): void => {
     if (status === bead.status) return
-    void change(bead.id, { field: 'status', value: status })
+    void change([bead.id], { field: 'status', value: status })
   }
 
   const press = (event: React.PointerEvent<HTMLElement>, bead: Bead): void =>
@@ -102,7 +102,7 @@ export function Board({
                     bead={bead}
                     epic={parent && parent.id !== epicId ? parent.title : null}
                     blockers={openBlockers(bead, index.byId).length}
-                    selected={bead.id === selected}
+                    selected={selected.includes(bead.id)}
                     dragged={bead.id === drag?.bead.id}
                     onPress={press}
                     onStep={step}

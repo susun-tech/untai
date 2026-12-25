@@ -1,5 +1,5 @@
 import type { Bead } from '@shared/types'
-import { CalendarIcon, MessageSquareIcon, OctagonMinusIcon } from 'lucide-react'
+import { CalendarIcon, MessageSquareIcon, OctagonMinusIcon, PanelRightIcon } from 'lucide-react'
 import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import {
   Menu,
@@ -7,12 +7,20 @@ import {
   MenuContextTrigger,
   MenuGroup,
   MenuGroupLabel,
-  MenuItem
+  MenuItem,
+  MenuSeparator
 } from '@renderer/components/ui-sdk/menu'
-import { STATUSES, dateLabel, initials, shortDateLabel, statusLabel } from '@renderer/lib/labels'
+import {
+  STATUSES,
+  counted,
+  dateLabel,
+  initials,
+  shortDateLabel,
+  statusLabel
+} from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
 import { useWorkspace } from '@renderer/store/workspace'
-import { CLOSED, isOverdue } from './model'
+import { CLOSED, isOverdue, shared } from './model'
 
 export function Facts({
   bead,
@@ -90,35 +98,61 @@ export function ShortId({ id, className }: { id: string; className?: string }): 
   )
 }
 
-// A right-click moves a bead without dragging it.
+// A right-click opens a bead, or moves it without dragging it.
 export function StatusMenu({
-  bead,
+  beads,
+  onOpenChange,
   children
 }: {
-  bead: Bead
+  beads: Bead[]
+  onOpenChange?: (open: boolean) => void
   children: React.JSX.Element
 }): React.JSX.Element {
-  const change = useWorkspace((s) => s.change)
+  const openBead = useWorkspace((s) => s.openBead)
+  const several = beads.length > 1
   return (
-    <Menu>
+    <Menu onOpenChange={onOpenChange}>
       <MenuContextTrigger render={children} />
       <MenuContent className="min-w-44">
-        <MenuGroup>
-          <MenuGroupLabel>Move to</MenuGroupLabel>
-          {STATUSES.filter((status) => status !== bead.status).map((status) => (
-            <MenuItem
-              key={status}
-              value={status}
-              onSelect={() => void change(bead.id, { field: 'status', value: status })}
-            >
-              <StatusMark status={status} />
-              {statusLabel(status)}
+        {!several && (
+          <>
+            <MenuItem value="open-bead" onSelect={() => openBead(beads[0].id)}>
+              <PanelRightIcon aria-hidden className="text-muted" />
+              Open
             </MenuItem>
-          ))}
+            <MenuSeparator />
+          </>
+        )}
+        <MenuGroup>
+          <MenuGroupLabel>
+            {several ? `Move ${counted(beads.length, 'bead')} to` : 'Move to'}
+          </MenuGroupLabel>
+          <StatusItems beads={beads} />
         </MenuGroup>
       </MenuContent>
     </Menu>
   )
+}
+
+// Beads are closed one at a time.
+export function StatusItems({ beads }: { beads: Bead[] }): React.JSX.Element[] {
+  const change = useWorkspace((s) => s.change)
+  const current = shared(beads.map((bead) => bead.status))
+  return STATUSES.filter(
+    (status) => status !== current && !(status === CLOSED && beads.length > 1)
+  ).map((status) => (
+    <MenuItem
+      key={status}
+      value={status}
+      onSelect={() => {
+        const ids = beads.map((bead) => bead.id)
+        void change(ids, { field: 'status', value: status })
+      }}
+    >
+      <StatusMark status={status} />
+      {statusLabel(status)}
+    </MenuItem>
+  ))
 }
 
 export function Card({
@@ -139,15 +173,18 @@ export function Card({
   onStep: (bead: Bead, by: -1 | 1) => void
 }): React.JSX.Element {
   const select = useWorkspace((s) => s.select)
+  const openBead = useWorkspace((s) => s.openBead)
   return (
-    <StatusMenu bead={bead}>
+    <StatusMenu beads={[bead]}>
       <button
         type="button"
         data-bead={bead.id}
         aria-current={selected || undefined}
         aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
         onPointerDown={(event) => onPress(event, bead)}
-        onClick={() => select(bead.id)}
+        // A click with no pointer, from a key or a screen reader, opens it.
+        onClick={({ detail }) => (detail === 0 ? openBead(bead.id) : select([bead.id]))}
+        onDoubleClick={() => openBead(bead.id)}
         onKeyDown={(event) => {
           if (!event.shiftKey || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
           event.preventDefault()

@@ -41,7 +41,7 @@ export function BeadPanel({
   index: Index
   project: string
 }): React.JSX.Element {
-  const select = useWorkspace((s) => s.select)
+  const openBead = useWorkspace((s) => s.openBead)
   const change = useWorkspace((s) => s.change)
   const expanded = useWorkspace((s) => s.expanded)
   const setExpanded = useWorkspace((s) => s.setExpanded)
@@ -51,17 +51,23 @@ export function BeadPanel({
 
   useEffect(() => {
     let current = true
-    window.api.beads.show(project, bead.id).then(
-      (shown) => {
-        if (!current) return
-        setDetail(shown)
-        setError(null)
-      },
-      (cause: unknown) =>
-        current && setError(cause instanceof Error ? cause.message : String(cause))
-    )
+    const read = (): void => {
+      window.api.beads.show(project, bead.id).then(
+        (shown) => {
+          if (!current) return
+          setDetail(shown)
+          setError(null)
+        },
+        (cause: unknown) =>
+          current && setError(cause instanceof Error ? cause.message : String(cause))
+      )
+    }
+    // An arrow key held down in the list goes past beads that nobody will read, and bd answers one
+    // at a time.
+    const soon = setTimeout(read, 100)
     return () => {
       current = false
+      clearTimeout(soon)
     }
   }, [project, bead.id, revision])
 
@@ -98,7 +104,7 @@ export function BeadPanel({
         >
           {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
         </IconButton>
-        <IconButton label="Close" onClick={() => select(null)} className="app-no-drag">
+        <IconButton label="Close" onClick={() => openBead(null)} className="app-no-drag">
           <XIcon />
         </IconButton>
       </header>
@@ -111,7 +117,7 @@ export function BeadPanel({
               <BeadLink
                 bead={parent}
                 className="-ml-1.5 min-w-0 text-[12px] text-muted"
-                onOpen={select}
+                onOpen={openBead}
               />
             )}
             <EpicPicker bead={bead} index={index} />
@@ -123,7 +129,8 @@ export function BeadPanel({
               value={bead.status}
               items={statuses.map((value) => ({ value, label: statusLabel(value) }))}
               onValueChange={(value) => {
-                if (value && value !== bead.status) void change(bead.id, { field: 'status', value })
+                if (value && value !== bead.status)
+                  void change([bead.id], { field: 'status', value })
               }}
             >
               <SelectTrigger aria-label="Status">
@@ -144,7 +151,7 @@ export function BeadPanel({
               items={PRIORITIES}
               onValueChange={(value) => {
                 if (value && value !== String(bead.priority))
-                  void change(bead.id, { field: 'priority', value: Number(value) })
+                  void change([bead.id], { field: 'priority', value: Number(value) })
               }}
             >
               <SelectTrigger aria-label="Priority">
@@ -165,7 +172,7 @@ export function BeadPanel({
               items={types.map((value) => ({ value, label: statusLabel(value) }))}
               onValueChange={(value) => {
                 if (value && value !== bead.issue_type)
-                  void change(bead.id, { field: 'issue_type', value })
+                  void change([bead.id], { field: 'issue_type', value })
               }}
             >
               <SelectTrigger aria-label="Type">
@@ -190,8 +197,8 @@ export function BeadPanel({
               {error}
             </p>
           )}
-          <Links title="Waiting on" beads={openBlockers(bead, index.byId)} onOpen={select} />
-          <Links title="Inside" beads={index.children.get(bead.id) ?? []} onOpen={select} />
+          <Links title="Waiting on" beads={openBlockers(bead, index.byId)} onOpen={openBead} />
+          <Links title="Inside" beads={index.children.get(bead.id) ?? []} onOpen={openBead} />
           {detail && (
             <>
               <Texts

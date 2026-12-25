@@ -160,6 +160,12 @@ export interface Settings {
 export const SETTINGS_SECTIONS = ['appearance', 'updates'] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
+// A bead bd wouldn't change, among others that it may have.
+export interface Refused {
+  id: string
+  reason: string
+}
+
 export type LongText = 'description' | 'acceptance_criteria' | 'design' | 'notes'
 
 export type TextField = 'title' | LongText
@@ -169,9 +175,17 @@ export type TextField = 'title' | LongText
 // a bead's labels at once keep both changes.
 export type BeadChange =
   | { field: 'status'; value: string; reason?: string }
-  | { field: 'assignee'; value: string }
+  // `takenFrom` only undoes an assignment made here: bd otherwise won't take a bead in progress from
+  // whoever has it. It is refused if somebody else has it by then.
+  | { field: 'assignee'; value: string; takenFrom?: string }
   | { field: 'priority'; value: number }
   | { field: 'issue_type'; value: string }
   | { field: 'parent'; value: string }
   | { field: TextField; value: string; from: string }
   | { field: 'label'; value: string; on: boolean }
+
+// The same change to each bead. Text goes to one at a time.
+export interface Change {
+  ids: string[]
+  to: BeadChange
+}

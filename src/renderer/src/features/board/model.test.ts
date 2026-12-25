@@ -203,12 +203,23 @@ it('parentsFor offers the open epics that would not make a loop, and the parent 
     bead('in-task', { parent: 'loose' })
   ]
   const index = indexBeads(all)
-  const offered = (id: string): string[] => ids(parentsFor(index.byId.get(id)!, index))
+  const offered = (id: string): string[] => ids(parentsFor([index.byId.get(id)!], index))
   expect(offered('loose')).toEqual(['e', 'e.2', 'other'])
   expect(offered('e')).toEqual(['other'])
   expect(offered('e.2')).toEqual(['e', 'other'])
   expect(offered('in-done')).toEqual(['done', 'e', 'e.2', 'other'])
   expect(offered('in-task')).toEqual(['e', 'e.2', 'loose', 'other'])
+
+  const both = (...some: string[]): string[] =>
+    ids(
+      parentsFor(
+        some.map((id) => index.byId.get(id)!),
+        index
+      )
+    )
+  expect(both('loose', 'e.2')).toEqual(['e', 'other'])
+  // Only one of them has that parent.
+  expect(both('loose', 'in-done')).toEqual(['e', 'e.2', 'other'])
 })
 
 it('openBlockers ignores closed blockers and parents', () => {

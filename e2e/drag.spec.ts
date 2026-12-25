@@ -162,7 +162,7 @@ test('the sidebar resizes by mouse and keyboard, and keeps its width', async () 
     await page.mouse.up()
   }
 
-  await card(model).click()
+  await card(model).dblclick()
   await drag(80)
   expect(await width()).toBe(320)
   // Letting go is not a click outside the open bead.
@@ -200,7 +200,7 @@ test('the open bead resizes from its left edge, and keeps its width', async () =
   // In a column that a narrow board has to scroll to.
   ledger.bd('update', model, '--status=blocked')
   await expect(column('Blocked').locator(`[data-bead="${model}"]`)).toBeVisible()
-  await card(model).click()
+  await card(model).dblclick()
   const panel = page.getByRole('complementary', { name: model })
   const edge = panel.getByRole('separator', { name: 'Resize the open bead' })
   const width = async (): Promise<number> => (await panel.boundingBox())!.width
@@ -236,6 +236,6 @@ test('the open bead resizes from its left edge, and keeps its width', async () =
   await page.keyboard.press('Escape')
   expect(await width()).toBe(724)
   await page.keyboard.press('Escape')
-  await card(picker).click()
+  await card(picker).dblclick()
   await expect(page.getByRole('complementary', { name: picker })).toHaveCSS('width', '724px')
 })

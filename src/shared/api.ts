@@ -1,11 +1,12 @@
 // What the page can ask of the main process, as `window.api`.
 import type {
-  BeadChange,
   BeadDetail,
+  Change,
   Memory,
   NewBead,
   Project,
   ProjectData,
+  Refused,
   Settings,
   SettingsSection,
   SyncResult,
@@ -29,7 +30,8 @@ export interface Api {
     load: (project: string) => Promise<ProjectData>
     show: (project: string, id: string) => Promise<BeadDetail>
     create: (project: string, bead: NewBead) => Promise<string>
-    change: (project: string, id: string, change: BeadChange) => Promise<void>
+    // Saves them all together, so nothing else is saved in between.
+    change: (project: string, changes: Change[]) => Promise<Refused[]>
     comment: (project: string, id: string, text: string) => Promise<void>
     memories: (project: string) => Promise<Memory[]>
     unsent: (project: string) => Promise<Unsent>

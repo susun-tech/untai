@@ -1,12 +1,14 @@
 import type { Project } from '@shared/types'
+import { createListboxController } from '@ui-sdk/react/listbox'
 import { Columns3Icon, InfoIcon, ListIcon, ListTreeIcon, RefreshCwIcon } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, IconButton } from '@renderer/components/ui'
 import { BeadPanel } from '@renderer/features/bead/BeadPanel'
 import { NewBeadDialog } from '@renderer/features/bead/NewBeadDialog'
 import { Board } from '@renderer/features/board/Board'
 import { Hierarchy } from '@renderer/features/board/Hierarchy'
 import { List } from '@renderer/features/board/List'
+import { SelectionBar } from '@renderer/features/board/SelectionBar'
 import { TextFilter, Toolbar } from '@renderer/features/board/Toolbar'
 import {
   CLOSED,
@@ -27,7 +29,7 @@ import { Memories } from '@renderer/features/memories/Memories'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
-import { useIdentity } from '@renderer/store/identity'
+import { useMe } from '@renderer/store/identity'
 import { useSorting } from '@renderer/store/sorting'
 import { useUpdates } from '@renderer/store/updates'
 import { useWorkspace } from '@renderer/store/workspace'
@@ -48,20 +50,36 @@ const TITLES = {
   syncs: 'Sync history'
 }
 
-// A click on one of these does something of its own, so it leaves the open bead alone.
-const CONTROLS = 'button, a, input, [role="treeitem"], aside, [role="alert"], [role="separator"]'
+// A click on one of these does something of its own, so it leaves the open bead and the selection
+// alone.
+const CONTROLS =
+  'button, a, input, [role="treeitem"], [role="option"], [role="toolbar"], aside, [role="alert"], [role="separator"]'
+
+// ⌘A in one of these is for what is in it.
+const ASIDE = 'aside, [role="menu"], [role="dialog"], [role="alertdialog"]'
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   target.closest('input:not([type="range"]), textarea, select') !== null
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { beads, ready, loading, loaded, error, view, layout, query, filters, selected, expanded } =
-    useWorkspace()
+  const {
+    beads,
+    ready,
+    loading,
+    loaded,
+    error,
+    view,
+    layout,
+    query,
+    filters,
+    opened,
+    selected,
+    expanded
+  } = useWorkspace()
   const sort = useSorting((s) => s.beads)
-  const own = useWorkspace((s) => s.me)
-  const me = useIdentity((s) => s.names[project.path]) ?? own
-  const { load, select, setExpanded, setLayout, undo } = useWorkspace.getState()
+  const me = useMe()
+  const { load, openBead, select, setExpanded, setLayout, undo } = useWorkspace.getState()
   const [dialog, setDialog] = useState<'new' | 'palette' | null>(null)
 
   useEffect(() => {
@@ -74,48 +92,21 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     }
   }, [load, project.path])
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (useUpdates.getState().state?.status === 'preparing') return
-      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        setDialog('palette')
-        return
-      }
-      // While typing, it takes back the typing.
-      if (event.key === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
-        if (dialog || isTyping(event.target)) return
-        event.preventDefault()
-        void undo()
-        return
-      }
-      if (dialog || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === 'Escape') {
-        if (expanded) setExpanded(false)
-        else select(null)
-      } else if (event.key === 'c' && !isTyping(event.target)) {
-        event.preventDefault()
-        setDialog('new')
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [dialog, expanded, select, setExpanded, undo])
-
   // Opening or widening the panel narrows the board, which can push the bead's own card out of
   // sight. Done once here as well, since the observer's first report comes a frame late.
   const main = useRef<HTMLElement>(null)
+  const pressed = useRef<EventTarget>(null)
   useEffect(() => {
-    if (!main.current || !selected || expanded) return
+    if (!main.current || !opened || expanded) return
     const reveal = (): void =>
       document
-        .querySelector(`[data-bead="${CSS.escape(selected)}"]`)
+        .querySelector(`[data-bead="${CSS.escape(opened)}"]`)
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     reveal()
     const observer = new ResizeObserver(reveal)
     observer.observe(main.current)
     return () => observer.disconnect()
-  }, [selected, expanded, layout])
+  }, [opened, expanded, layout])
 
   const index = useMemo(() => indexBeads(beads), [beads])
   const search = useDeferredValue(query.trim())
@@ -138,6 +129,17 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     () => columnsOf(shown, sort, filters.status),
     [shown, sort, filters.status]
   )
+  // What a filter hides isn't changed with the rest.
+  const chosen = useMemo(() => {
+    const picked = new Set(layout === 'list' ? selected : [])
+    return columns.flatMap((column) => column.beads.filter((bead) => picked.has(bead.id)))
+  }, [columns, layout, selected])
+  // With those not drawn yet. Again lets go of them.
+  const selectAll = useCallback(() => {
+    const all = columns.flatMap((column) => column.beads.map((bead) => bead.id))
+    select(chosen.length === all.length ? [] : all)
+  }, [chosen, columns, select])
+  const [listbox] = useState(() => createListboxController<string, true>())
   const viewed = view.kind === 'epic' ? view.id : null
   const tree = useMemo(
     () => (layout === 'hierarchy' ? treeOf(shown, index, viewed, sort) : []),
@@ -158,10 +160,51 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
 
   const epic = view.kind === 'epic' ? index.byId.get(view.id) : undefined
   const ofBeads = !['epics', 'memories', 'syncs'].includes(view.kind)
+  const inList = loaded && ofBeads && layout === 'list'
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (useUpdates.getState().state?.status === 'preparing') return
+      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        setDialog('palette')
+        return
+      }
+      // While typing, it takes back the typing.
+      if (event.key === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+        if (dialog || isTyping(event.target)) return
+        event.preventDefault()
+        void undo()
+        return
+      }
+      // The list does it by itself while the focus is on a row.
+      if (event.key === 'a' && (event.metaKey || event.ctrlKey) && !event.shiftKey && inList) {
+        const inside = event.target instanceof Element && event.target.closest(ASIDE)
+        if (dialog || expanded || event.defaultPrevented || inside || isTyping(event.target)) return
+        event.preventDefault()
+        selectAll()
+        return
+      }
+      if (dialog || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key === 'Escape') {
+        if (expanded) setExpanded(false)
+        else if (opened !== null) openBead(null)
+        else select([])
+      } else if (event.key === 'c' && !isTyping(event.target)) {
+        // With a menu open, a letter looks for an item there.
+        if (document.querySelector('[role="menu"]')) return
+        event.preventDefault()
+        setDialog('new')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [dialog, expanded, inList, opened, openBead, select, selectAll, setExpanded, undo])
+
   const inEpics = view.kind === 'epic' || view.kind === 'loose'
   const loose = useMemo(() => progressOf(index.loose), [index])
   const title = view.kind === 'epic' ? (epic?.title ?? view.id) : TITLES[view.kind]
-  const open = selected ? index.byId.get(selected) : undefined
+  const open = opened ? index.byId.get(opened) : undefined
   const summary = useMemo(() => {
     const done = inView.filter((bead) => bead.status === CLOSED).length
     const startable = inView.filter((bead) => ready.has(bead.id)).length
@@ -176,11 +219,17 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   return (
     <div
       className="flex h-full"
+      onPointerDownCapture={({ target }) => {
+        pressed.current = target
+      }}
       onClick={({ target, currentTarget }) => {
-        // Selecting text from the panel outwards ends in a click on this element itself, and a
-        // popup's clicks arrive here from outside it.
-        if (!(target instanceof Element) || target === currentTarget) return
-        if (currentTarget.contains(target) && !target.closest(CONTROLS)) select(null)
+        // A press let go of somewhere else, as after selecting text, clicks what is around both
+        // places. A popup's clicks arrive here from outside this element.
+        if (!(target instanceof Element) || target !== pressed.current) return
+        if (currentTarget.contains(target) && !target.closest(CONTROLS)) {
+          openBead(null)
+          select([])
+        }
       }}
     >
       <Sidebar
@@ -193,7 +242,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         <main
           ref={main}
           inert={open !== undefined && expanded}
-          className="flex min-w-[300px] flex-1 flex-col"
+          className="relative flex min-w-[300px] flex-1 flex-col"
         >
           <div className="@container shrink-0">
             <header className="flex h-11 items-center gap-2 px-4 app-drag">
@@ -202,7 +251,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               {epic && (
                 <IconButton
                   label="About this epic"
-                  onClick={() => select(epic.id)}
+                  onClick={() => openBead(epic.id)}
                   className="-mx-1 app-no-drag"
                 >
                   <InfoIcon />
@@ -302,10 +351,18 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                   searching={narrowed}
                 />
               ) : (
-                <List key={JSON.stringify(view)} columns={columns} index={index} />
+                <List
+                  key={JSON.stringify(view)}
+                  columns={columns}
+                  index={index}
+                  chosen={chosen}
+                  controller={listbox}
+                  onSelectAll={selectAll}
+                />
               )}
             </div>
           )}
+          {chosen.length > 1 && <SelectionBar beads={chosen} index={index} list={listbox} />}
         </main>
         {open && <BeadPanel key={open.id} bead={open} index={index} project={project.path} />}
       </div>
