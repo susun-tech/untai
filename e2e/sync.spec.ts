@@ -91,7 +91,7 @@ test('sends changes, brings in others, and names what a newer change replaced', 
   await expect(notices().getByText('Synced', { exact: true })).toBeVisible()
   await dismiss()
 
-  run(root, 'git', 'clone', '-q', remote, there)
+  run(root, 'git', 'clone', '-q', pathToFileURL(remote).href, there)
   run(there, 'bd', 'bootstrap', '--yes')
   expect(elsewhere(model).title).toBe('Schedule model')
 
