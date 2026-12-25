@@ -71,7 +71,7 @@ export function registerIpc(): void {
 
   handle('settings:get', () => getSettings())
   handle('settings:setTheme', (_event, theme: Theme) => setTheme(theme))
-  handle('settings:open', (_event, section: SettingsSection) => openSettingsWindow(section))
+  handle('settings:open', (_event, section?: SettingsSection) => openSettingsWindow(section))
 
   handle('updates:state', () => updateState())
   handle('updates:allow', (_event, automatic: boolean, downloads?: boolean) =>
