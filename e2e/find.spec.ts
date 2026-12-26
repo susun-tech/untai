@@ -371,13 +371,34 @@ test('a bead that another waits on, or that is inside it, goes by its id and its
   await page.getByRole('button', { name: 'Refresh' }).click()
   await row(second).dblclick()
   const short = (id: string): string => id.replace(/^ldg-/, '')
-  const link = (id: string, title: string): Locator =>
-    panel().getByRole('button', { name: `Open ${short(id)} ${title}`, exact: true })
+  const link = (id: string, title: string, status = 'Open'): Locator =>
+    panel().getByRole('button', { name: `${status} ${short(id)} ${title}`, exact: true })
   await expect(panel(second).getByRole('heading', { name: 'Waiting on' })).toBeVisible()
   await expect(link(first, 'Write the page')).toBeVisible()
-  // The epic it is in opens too, and lists both.
+  // The other one says so too, open or closed.
+  await link(first, 'Write the page').click()
+  await expect(panel(first).getByRole('heading', { name: 'Blocks' })).toBeVisible()
+  await expect(panel(first).getByRole('heading', { name: 'Waiting on' })).toHaveCount(0)
+  await expect(link(second, 'Print the poster')).toBeVisible()
+  ledger.bd('close', second, '--force')
+  await expect(link(second, 'Print the poster', 'Closed')).toBeVisible()
+  // Closed, it isn't waiting any more.
+  await link(second, 'Print the poster', 'Closed').click()
+  await expect(panel(second).getByRole('heading', { name: 'Depends on' })).toBeVisible()
+  await expect(panel(second).getByRole('heading', { name: 'Waiting on' })).toHaveCount(0)
+  await link(first, 'Write the page').click()
+  ledger.bd('reopen', second)
+  await expect(link(second, 'Print the poster')).toBeVisible()
+  // What it is in is named as its parent, and as an epic if it is one.
+  const above = (id: string): Locator => panel(id).getByText(/^(Parent|Epic)$/)
+  const part = ledger.add('Draw the poster', `--parent=${first}`)
+  await expect(above(first)).toHaveText(['Parent', 'Epic'])
+  await link(part, 'Draw the poster').click()
+  await expect(above(part)).toHaveText(['Parent'])
+  await link(first, 'Write the page').click()
+  // The epic opens too, and lists both.
   await link(epic, 'Launch').click()
-  await expect(panel(epic).getByRole('heading', { name: 'Inside' })).toBeVisible()
+  await expect(panel(epic).getByRole('heading', { name: 'Children' })).toBeVisible()
   await expect(link(first, 'Write the page')).toBeVisible()
   await expect(link(second, 'Print the poster')).toBeVisible()
   await link(second, 'Print the poster').click()

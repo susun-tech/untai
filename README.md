@@ -47,6 +47,7 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 - Read a bead's description and comments next to the board, or expand it to the whole window.
 - **⌘F** finds a word or phrase in it, comments and all.
 - Edit its title, description, acceptance criteria, design and notes, and add a comment. Anything longer than a title that you're still writing is kept if you close the bead.
+- See what it is waiting on and what it blocks, and open those with a click.
 - Change its status, priority, type, assignee, labels or epic.
 - If someone else changes a text while you're editing it, you see theirs before yours replaces it.
 

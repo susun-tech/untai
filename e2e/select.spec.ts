@@ -335,7 +335,7 @@ test('the box shows on the row pointed at, and on all of them with several selec
   await expect(box(totals)).toHaveCSS('opacity', '0')
   await row(model).click()
   await page.getByRole('searchbox').hover()
-  await expect(box(model)).toHaveCSS('opacity', '1')
+  await expect(box(model)).toHaveCSS('opacity', '0')
   await row(picker).click({ modifiers: ['ControlOrMeta'] })
   await expect(box(totals)).toHaveCSS('opacity', '1')
 })

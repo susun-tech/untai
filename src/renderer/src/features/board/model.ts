@@ -127,13 +127,29 @@ export function withStatus(bead: Bead, status: string, now = new Date()): Bead {
   }
 }
 
-// The open beads that stop this one from starting.
-export function openBlockers(bead: Bead, byId: Map<string, Bead>): Bead[] {
-  return (bead.dependencies ?? [])
-    .filter((d) => d.type === 'blocks')
-    .map((d) => byId.get(d.depends_on_id))
-    .filter((b): b is Bead => b !== undefined && b.status !== CLOSED)
-}
+const closedLast = (beads: Bead[]): Bead[] =>
+  beads.toSorted((a, b) => Number(a.status === CLOSED) - Number(b.status === CLOSED))
+
+// The beads that had to close before this one could start, whether they have or not.
+export const dependsOn = (bead: Bead, byId: Map<string, Bead>): Bead[] =>
+  closedLast(
+    (bead.dependencies ?? [])
+      .filter((d) => d.type === 'blocks')
+      .map((d) => byId.get(d.depends_on_id))
+      .filter((b) => b !== undefined)
+  )
+
+// Those that still stop it from starting.
+export const openBlockers = (bead: Bead, byId: Map<string, Bead>): Bead[] =>
+  dependsOn(bead, byId).filter((b) => b.status !== CLOSED)
+
+// The beads this one stops from starting, or did before they closed. Those come last.
+export const blockedBy = (id: string, beads: Iterable<Bead>): Bead[] =>
+  closedLast(
+    [...beads].filter((bead) =>
+      bead.dependencies?.some((d) => d.type === 'blocks' && d.depends_on_id === id)
+    )
+  )
 
 // Its status is usually still open: bd's own blocked is one somebody sets by hand.
 export const isWaiting = (bead: Bead, byId: Map<string, Bead>): boolean =>
