@@ -12,7 +12,7 @@ export interface Edit {
   text: string
 }
 
-interface WorkspaceState {
+export interface WorkspaceState {
   project: Project | null
   beads: Bead[]
   ready: ReadonlySet<string>
@@ -29,6 +29,8 @@ interface WorkspaceState {
   opened: string | null
   // What is picked out in the board, list or hierarchy: one bead, or several in the list.
   selected: string[]
+  // The list's are ticked, to be changed together. One that was only pressed isn't.
+  ticking: boolean
   // The open bead takes the whole space beside the sidebar.
   expanded: boolean
   // Comments not sent yet, by bead, so closing the panel doesn't lose one.
@@ -49,8 +51,8 @@ interface WorkspaceState {
   show: (view: View) => void
   // Null closes the panel, and leaves the selection.
   openBead: (id: string | null) => void
-  // While the panel is open, it follows a single one.
-  select: (ids: string[]) => void
+  // While the panel is open, it follows a single one that isn't ticked.
+  select: (ids: string[], ticking?: boolean) => void
   setExpanded: (expanded: boolean) => void
   setDraft: (id: string, text: string) => void
   // Null when the editing is over.
@@ -75,6 +77,7 @@ const EMPTY = {
   filters: NO_FILTERS,
   opened: null,
   selected: [],
+  ticking: false,
   expanded: false,
   drafts: {},
   edits: {}
@@ -158,7 +161,7 @@ function together(beads: Made['beads']): Change[] {
 export const useWorkspace = create<WorkspaceState>()((set, get) => {
   const titleOf = (id: string): string => get().beads.find((b) => b.id === id)?.title ?? id
 
-  // Runs a write, then reads everything back, whether or not it worked. `run` says false when it
+  // Runs a write and reads everything back, whether or not it worked. `run` says false when it
   // didn't, once it has said so itself.
   async function write(
     failure: string,
@@ -176,7 +179,9 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     }
     if (get().project?.path === project.path) {
       epoch++
-      await get().load()
+      const back = get().load()
+      // What was to be saved is unsaved again as soon as that is said.
+      if (worked) await back
     }
     return worked
   }
@@ -349,18 +354,24 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
     comment: (id, text) =>
       write('Couldn’t add the comment', (path) => window.api.beads.comment(path, id, text)),
-    show: (view) => set((s) => ({ view, expanded: false, selected: justOpened(s) })),
+    show: (view) =>
+      set((s) => ({ view, expanded: false, selected: justOpened(s), ticking: false })),
     openBead: (opened) =>
-      set(opened === null ? { opened, expanded: false } : { opened, selected: [opened] }),
-    select: (selected) =>
+      set(
+        opened === null
+          ? { opened, expanded: false }
+          : { opened, selected: [opened], ticking: false }
+      ),
+    select: (selected, ticking = selected.length > 1) =>
       set((s) => ({
         selected,
-        opened: s.opened !== null && selected.length === 1 ? selected[0] : s.opened
+        ticking: ticking && selected.length > 0,
+        opened: s.opened !== null && selected.length === 1 && !ticking ? selected[0] : s.opened
       })),
     setExpanded: (expanded) => set({ expanded }),
     setDraft: (id, text) => set((s) => ({ drafts: { ...s.drafts, [id]: text } })),
     setEdit: (key, edit) => set((s) => ({ edits: { ...s.edits, [key]: edit } })),
-    setLayout: (layout) => set((s) => ({ layout, selected: justOpened(s) })),
+    setLayout: (layout) => set((s) => ({ layout, selected: justOpened(s), ticking: false })),
     setQuery: (query) => set({ query }),
     setFilters: (filters) => set({ filters })
   }

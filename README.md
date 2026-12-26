@@ -22,14 +22,15 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 
 - Drag a card to another column to change its status, or move it with **Shift** and an arrow key.
 - The same beads as a list, with who wrote each one, who has it, and when it was created and changed, or as a tree of what is inside what.
-- Filter by status or by what is waiting on another bead with one click, and by priority, type, label, assignee or what is overdue from the Filter menu. Sort by priority, date, title, author or assignee. In the list, the column headings sort too, and a right-click on them says which columns to show.
+- Filter by status or by what is waiting on another bead with one click, and by priority, type, label, assignee or what is overdue from the Filter menu. Sort by priority, date, title, author or assignee. In the list, the column headings sort too, and a right-click on them says which columns to show. Each status there folds away with a click on its name.
 - Double-click a bead to open it, or select it and press **Enter**. Right-click it to assign it or change its status.
-- In the list, select several beads with **⌘**-click, **Shift**-click or the box at the start of a row, and change them together: who has them, their priority, labels, epic and status. **Copy ids** is for pasting them to an agent. Closing stays one at a time.
+- In the list, tick beads with the box at the start of a row, or with **⌘**-click or **Shift**-click. From then on a click ticks too, until you press **Escape**. Change what is ticked together: who has them, their priority, labels, epic and status. **Copy ids** is for pasting them to an agent. Closing stays one at a time.
 - **Mine** is what is assigned to you, by the name bd uses for you or one you pick. **Due soon** is what is late or due within a week.
 - **⌘K** finds any bead, and **C** writes a new one.
 - Every change can be undone, from its notice or with **⌘Z**. One undo puts back every bead it changed.
 - Light and dark, like your system or as you choose in **Settings**, at the bottom left (**⌘,**).
-- A change made in a terminal, or by an AI agent, shows up by itself.
+- A change made in a terminal, or by an AI agent, shows up by itself, whichever `bd` command made it.
+- Untai asks before it closes over a comment, an edit or a new bead you haven’t saved.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hierarchy-dark.png">
@@ -44,6 +45,7 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 </picture>
 
 - Read a bead's description and comments next to the board, or expand it to the whole window.
+- **⌘F** finds a word or phrase in it, comments and all.
 - Edit its title, description, acceptance criteria, design and notes, and add a comment. Anything longer than a title that you're still writing is kept if you close the bead.
 - Change its status, priority, type, assignee, labels or epic.
 - If someone else changes a text while you're editing it, you see theirs before yours replaces it.
@@ -80,24 +82,64 @@ _Untai_ (say _oon-tie_) is Malay for a strand, and the word for counting things 
 
 ## Install
 
-For a Mac with Apple silicon, on macOS 13 or later:
+Untai runs on a Mac with Apple silicon, and as a **preview** on Windows. It needs [`bd`](#what-untai-needs) as well.
+
+### Mac
+
+For macOS 13 or later, with [Homebrew](https://brew.sh):
 
 ```bash
 brew install --cask susun-tech/tap/untai
 ```
 
-Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest).
+Or download the `.dmg` from the [latest release](https://github.com/susun-tech/untai/releases/latest), open it, and drag Untai to Applications.
 
-For Windows 10 or 11 there is a **preview**, for x64: the `setup.exe` in the [latest release](https://github.com/susun-tech/untai/releases/latest). It isn't signed, so Windows warns before it runs: choose **More info**, then **Run anyway**. A PC with Smart App Control on may not run it at all. See [Status](#status) for what doesn't work yet. For anything else, build Untai from source.
+### Windows (preview)
 
-Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. Tick **Download updates automatically**, there or in Settings, and new versions download by themselves from then on. A downloaded update installs when you quit, or when you choose **Update now**, which restarts Untai. Turn off **Install updates automatically** in Settings, and only **Update now** installs later ones; on a Mac, one already downloaded may still install when you quit. Untai never restarts by itself. **Change preferences…**, beside every offer, opens these settings. **Check for Updates…** in the Untai menu (on Windows, in **Help**, once **Alt** shows the menus) checks at any time, and Settings turns the automatic checks on or off. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
+For Windows 10 or 11, x64:
 
-Untai also needs:
+1. Download the file that ends in `setup.exe` from the [latest release](https://github.com/susun-tech/untai/releases/latest).
+2. Open it. It isn't signed, so Windows warns before it runs: choose **More info**, then **Run anyway**. A PC with Smart App Control on may not run it at all.
+
+It installs for you alone, in `%LOCALAPPDATA%\Programs\untai`. To install it without a window, as from a script, add `/S`:
+
+```powershell
+Start-Process (Get-Item untai-*-setup.exe) /S -Wait
+```
+
+To check a download first, compare what this prints with the installer's line in the release's `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash untai-*-setup.exe
+```
+
+To remove Untai, uninstall it under **Apps** in Windows Settings. That leaves its settings in `%APPDATA%\Untai`, and your beads where they are, in your projects.
+
+Untai isn't on winget yet. See [Status](#status) for what doesn't work on Windows.
+
+### From source
+
+For an Intel Mac, Linux or anything else, or to make the installer yourself. It takes Git, Node 24 and pnpm 12, and nobody has tried it on Linux.
+
+```bash
+git clone https://github.com/susun-tech/untai.git
+cd untai
+pnpm install
+pnpm start         # builds Untai and opens it, with nothing installed
+```
+
+`pnpm build:win` makes the Windows installer and `pnpm build:mac` a `.dmg`, each on its own system, in `dist/`.
+
+### What Untai needs
 
 - `bd` 1.4.0 or newer (`brew install beads`, or on Windows `winget install GasTownHall.Beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. On Windows, those last two are the folders that beads’ own installer, winget and npm use. Set `UNTAI_BD` to use another.
 - A project set up with `bd init`. Untai is tested with bd's embedded database, its default; server mode is untested.
 
 Untai runs your own `bd` for everything and never opens the database itself.
+
+### Updates
+
+Untai can update itself. The first time you open it, it asks whether it may check GitHub for new versions; nothing is checked before you answer, and nothing downloads until you say so. Tick **Download updates automatically**, there or in Settings, and new versions download by themselves from then on. A downloaded update installs when you quit, or when you choose **Update now**, which restarts Untai. Turn off **Install updates automatically** in Settings, and only **Update now** installs later ones; on a Mac, one already downloaded may still install when you quit. Untai never restarts by itself. **Change preferences…**, beside every offer, opens these settings. **Check for Updates…** in the Untai menu (on Windows, in **Help**, once **Alt** shows the menus) checks at any time, and Settings turns the automatic checks on or off. Version 0.1.0 has no updater: move from it with `brew upgrade` or a new download.
 
 ## Status
 

@@ -29,6 +29,7 @@ import { Memories } from '@renderer/features/memories/Memories'
 import { Palette } from '@renderer/features/palette/Palette'
 import { Sidebar } from '@renderer/features/sidebar/Sidebar'
 import { cn } from '@renderer/lib/utils'
+import { useFolded } from '@renderer/store/folded'
 import { useMe } from '@renderer/store/identity'
 import { useSorting } from '@renderer/store/sorting'
 import { useUpdates } from '@renderer/store/updates'
@@ -58,6 +59,8 @@ const CONTROLS =
 // ⌘A in one of these is for what is in it.
 const ASIDE = 'aside, [role="menu"], [role="dialog"], [role="alertdialog"]'
 
+const NONE: string[] = []
+
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   target.closest('input:not([type="range"]), textarea, select') !== null
@@ -80,6 +83,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const sort = useSorting((s) => s.beads)
   const me = useMe()
   const { load, openBead, select, setExpanded, setLayout, undo } = useWorkspace.getState()
+  const { setFolded } = useFolded.getState()
   const [dialog, setDialog] = useState<'new' | 'palette' | null>(null)
 
   useEffect(() => {
@@ -129,16 +133,23 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     () => columnsOf(shown, sort, filters.status),
     [shown, sort, filters.status]
   )
-  // What a filter hides isn't changed with the rest.
+  const folded = useFolded((s) => s.folded[view.kind]) ?? NONE
+  // The list's, with those not drawn yet.
+  const rows = useMemo(
+    () => columns.flatMap(({ status, beads }) => (folded.includes(status) ? [] : beads)),
+    [columns, folded]
+  )
+  // What a filter or a folded group hides isn't changed with the rest.
   const chosen = useMemo(() => {
     const picked = new Set(layout === 'list' ? selected : [])
-    return columns.flatMap((column) => column.beads.filter((bead) => picked.has(bead.id)))
-  }, [columns, layout, selected])
-  // With those not drawn yet. Again lets go of them.
-  const selectAll = useCallback(() => {
-    const all = columns.flatMap((column) => column.beads.map((bead) => bead.id))
-    select(chosen.length === all.length ? [] : all)
-  }, [chosen, columns, select])
+    return rows.filter((bead) => picked.has(bead.id))
+  }, [rows, layout, selected])
+  const ticking = useWorkspace((s) => s.ticking) && chosen.length > 0
+  // Again lets go of them.
+  const selectAll = useCallback(
+    () => select(ticking && chosen.length === rows.length ? [] : rows.map((bead) => bead.id), true),
+    [chosen, rows, select, ticking]
+  )
   const [listbox] = useState(() => createListboxController<string, true>())
   const viewed = view.kind === 'epic' ? view.id : null
   const tree = useMemo(
@@ -354,15 +365,19 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
                 <List
                   key={JSON.stringify(view)}
                   columns={columns}
+                  unfiltered={withEpics}
+                  folded={folded}
                   index={index}
                   chosen={chosen}
+                  ticking={ticking}
                   controller={listbox}
+                  onFold={(status, fold) => setFolded(view.kind, status, fold)}
                   onSelectAll={selectAll}
                 />
               )}
             </div>
           )}
-          {chosen.length > 1 && <SelectionBar beads={chosen} index={index} list={listbox} />}
+          {ticking && <SelectionBar beads={chosen} index={index} list={listbox} />}
         </main>
         {open && <BeadPanel key={open.id} bead={open} index={index} project={project.path} />}
       </div>

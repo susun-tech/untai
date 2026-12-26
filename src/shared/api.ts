@@ -60,6 +60,9 @@ export interface Api {
     later: () => Promise<void>
     onChanged: (listener: (state: UpdateState) => void) => () => void
   }
+  // What is typed in the main window and saved nowhere, whenever that changes, worded to follow "You
+  // haven’t saved". The app asks before it loses any.
+  setUnsaved: (texts: string[]) => Promise<void>
   // Calls back when something else, like an agent in a terminal, writes to the open project.
   onChanged: (listener: (project: string) => void) => () => void
 }

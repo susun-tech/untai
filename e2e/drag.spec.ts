@@ -131,6 +131,25 @@ test('Shift and an arrow key moves a card, which keeps the focus', async () => {
   await expectStatus(webhook, 'open')
 })
 
+test('a card moved by keyboard doesn’t take the focus back from another', async () => {
+  // Before the next frame, when the moved card is given the focus.
+  const focused = await card(webhook).evaluate(async (one, next) => {
+    one.focus()
+    const init = { key: 'ArrowRight', shiftKey: true, bubbles: true }
+    one.dispatchEvent(new KeyboardEvent('keydown', init))
+    await Promise.resolve()
+    document.querySelector<HTMLElement>(`[data-bead="${next}"]`)!.focus()
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    return (document.activeElement as HTMLElement).dataset.bead
+  }, model)
+  await expect(column('In progress').locator(`[data-bead="${webhook}"]`)).toBeVisible()
+  expect(focused).toBe(model)
+  await card(webhook).focus()
+  await t.page.keyboard.press('Shift+ArrowLeft')
+  await expect(column('Open').locator(`[data-bead="${webhook}"]`)).toBeFocused()
+  await expectStatus(webhook, 'open')
+})
+
 test('a move bd refuses goes back, and says why', async () => {
   await dragTo(picker, column('Closed'))
   await t.page.mouse.up()

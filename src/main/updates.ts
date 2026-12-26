@@ -16,6 +16,7 @@ import {
 import { autoUpdater } from 'electron-updater'
 import type { UpdateState } from '@shared/types'
 import { saved } from './bd'
+import { keepText, letTextGo } from './unsaved'
 import { createUpdates, type Updates } from './updater'
 import {
   hasMainWindow,
@@ -127,6 +128,9 @@ export function startUpdates(): void {
     onChange: ({ status, error }) => {
       send()
       const failed = preparing && status === 'error'
+      // The page has said what Update now loses, beside the button.
+      if (status === 'preparing') letTextGo()
+      else if (preparing) keepText()
       preparing = status === 'preparing'
       if (!failed) return
       if (handedOver) void restartWithout()

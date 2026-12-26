@@ -1,6 +1,6 @@
 import type { Bead, BeadDetail } from '@shared/types'
-import { Maximize2Icon, Minimize2Icon, XIcon } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Maximize2Icon, Minimize2Icon, SearchIcon, XIcon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PriorityMark, StatusMark } from '@renderer/components/marks'
 import { SidePanel } from '@renderer/components/SidePanel'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui-sdk/select'
+import { ShortId } from '@renderer/features/board/Card'
 import { choicesOf, descendants, openBlockers, type Index } from '@renderer/features/board/model'
 import { EpicProgress } from '@renderer/features/epics/EpicProgress'
 import {
@@ -21,14 +22,21 @@ import {
   momentLabel,
   statusLabel
 } from '@renderer/lib/labels'
+import { MAC, withCommand } from '@renderer/lib/platform'
 import { cn } from '@renderer/lib/utils'
+import { commentKey, useSending, whileSending } from '@renderer/store/unsaved'
 import { useWorkspace } from '@renderer/store/workspace'
 import { AssigneePicker } from './AssigneePicker'
 import { EpicPicker } from './EpicPicker'
+import { Find } from './Find'
 import { LabelPicker } from './LabelPicker'
 import { Prose } from './Prose'
 import { Texts } from './Texts'
 import { Title } from './Title'
+
+// What closes before anything is looked for under it.
+const OVER =
+  '[role="menu"], [role="dialog"], [role="alertdialog"], :popover-open:is([role="listbox"], :has([role="listbox"]))'
 
 // Beside the board rather than over it, so the board stays in reach while reading. Expanded, it
 // covers the board, which keeps its place underneath.
@@ -48,6 +56,34 @@ export function BeadPanel({
   const revision = useWorkspace((s) => s.revision)
   const [detail, setDetail] = useState<BeadDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [finding, setFinding] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+
+  const from = useRef<Element>(null)
+  const find = useCallback((): void => {
+    const at = document.activeElement
+    if (!field.current?.form?.contains(at)) from.current = at
+    setFinding(true)
+    // It takes the focus itself when it appears.
+    field.current?.focus()
+    field.current?.select()
+  }, [])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'f' || !withCommand(event) || event.defaultPrevented) return
+      if (document.querySelector(OVER)) return
+      event.preventDefault()
+      find()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [find])
+  const stopFinding = useCallback((): void => {
+    const within = field.current?.form?.contains(document.activeElement)
+    setFinding(false)
+    if (within && from.current instanceof HTMLElement) from.current.focus({ preventScroll: true })
+  }, [])
 
   useEffect(() => {
     let current = true
@@ -98,9 +134,21 @@ export function BeadPanel({
       <header className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-5 app-drag">
         <span className="font-mono text-[12px] text-muted select-text app-no-drag">{bead.id}</span>
         <IconButton
+          label="Find in this bead"
+          hint={MAC ? '⌘F' : 'Ctrl+F'}
+          onClick={() => {
+            // Where the focus goes back to: on the button, its tooltip would take the next Escape.
+            body.current?.focus({ preventScroll: true })
+            find()
+          }}
+          className="ml-auto app-no-drag"
+        >
+          <SearchIcon />
+        </IconButton>
+        <IconButton
           label={expanded ? 'Shrink to the side' : 'Expand'}
           onClick={() => setExpanded(!expanded)}
-          className="ml-auto app-no-drag"
+          className="app-no-drag"
         >
           {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
         </IconButton>
@@ -109,8 +157,21 @@ export function BeadPanel({
         </IconButton>
       </header>
 
+      {finding && (
+        <div className="shrink-0 px-5 pb-3">
+          <div className={cn(expanded && 'mx-auto max-w-[760px]')}>
+            <Find body={body} field={field} expanded={expanded} onClose={stopFinding} />
+          </div>
+        </div>
+      )}
+
       {/* Reaches a little under the header, or it would cut off the title field's ring. */}
-      <div className="-mt-1.5 min-h-0 flex-1 overflow-y-auto px-5 pt-1.5 pb-6">
+      <div
+        ref={body}
+        tabIndex={-1}
+        data-finding={finding || undefined}
+        className="-mt-1.5 min-h-0 flex-1 overflow-y-auto px-5 pt-1.5 pb-6 outline-none"
+      >
         <div className={cn(expanded && 'mx-auto max-w-[760px] pt-4')}>
           <div className="mb-1.5 flex min-h-6 items-center gap-0.5 empty:hidden">
             {parent && (
@@ -297,7 +358,8 @@ function BeadLink({
       )}
     >
       <StatusMark status={bead.status} />
-      <span className="truncate">{bead.title}</span>
+      <ShortId id={bead.id} className="truncate-in-bead max-w-40 shrink-0 text-muted" />
+      <span className="truncate-in-bead">{bead.title}</span>
     </button>
   )
 }
@@ -326,13 +388,13 @@ function Comments({ detail }: { detail: BeadDetail }): React.JSX.Element {
   const comment = useWorkspace((s) => s.comment)
   const draft = useWorkspace((s) => s.drafts[detail.id] ?? '')
   const setDraft = (text: string): void => useWorkspace.getState().setDraft(detail.id, text)
-  const [sending, setSending] = useState(false)
+  const sending = useSending(commentKey(detail.id))
 
   const send = async (): Promise<void> => {
     if (!draft.trim() || sending) return
-    setSending(true)
-    if (await comment(detail.id, draft.trim())) setDraft('')
-    setSending(false)
+    await whileSending(commentKey(detail.id), async () => {
+      if (await comment(detail.id, draft.trim())) setDraft('')
+    })
   }
 
   return (
@@ -341,7 +403,7 @@ function Comments({ detail }: { detail: BeadDetail }): React.JSX.Element {
       {detail.comments?.map(({ id, author, text, created_at }) => (
         <article key={id} className="border-t border-line py-3">
           <p className="mb-1 text-[12px] text-muted">
-            {author} · {dateLabel(created_at)}
+            {author} · {momentLabel(created_at)}
           </p>
           <Prose text={text} />
         </article>
@@ -357,6 +419,7 @@ function Comments({ detail }: { detail: BeadDetail }): React.JSX.Element {
           aria-label="Add a comment"
           placeholder="Add a comment…"
           rows={3}
+          readOnly={sending}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

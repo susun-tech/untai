@@ -17,8 +17,11 @@ import { shared, type Index } from './model'
 const BUTTON =
   'focus-ring flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 whitespace-nowrap hover:bg-ink/10 data-open:bg-ink/10 [&_svg]:size-3.5 [&_svg]:shrink-0'
 
-// What can be done to several beads at once, over the foot of the list. Closing isn't here: it goes
-// one at a time.
+// A press outside a popup only closes it, and leaves the beads as they are ticked.
+const MODAL = 'pointer'
+
+// What can be done to the ticked beads together, over the foot of the list. Closing is here only for
+// one: it goes one at a time.
 export function SelectionBar({
   beads,
   index,
@@ -68,7 +71,13 @@ export function SelectionBar({
           {beads.length} <span className="@max-md:sr-only">selected</span>
         </span>
         <ToolbarSeparator className="mx-1 h-4 w-px bg-line" />
-        <AssigneeChoices beads={beads} render={<ToolbarButton />} title="Assign" className={BUTTON}>
+        <AssigneeChoices
+          beads={beads}
+          modal={MODAL}
+          render={<ToolbarButton />}
+          title="Assign"
+          className={BUTTON}
+        >
           <UserIcon aria-hidden />
           <Word>Assign</Word>
         </AssigneeChoices>
@@ -97,13 +106,20 @@ export function SelectionBar({
             )}
           </MenuContent>
         </Menu>
-        <LabelChoices beads={beads} render={<ToolbarButton />} title="Labels" className={BUTTON}>
+        <LabelChoices
+          beads={beads}
+          modal={MODAL}
+          render={<ToolbarButton />}
+          title="Labels"
+          className={BUTTON}
+        >
           <TagIcon aria-hidden />
           <Word>Labels</Word>
         </LabelChoices>
         <EpicChoices
           beads={beads}
           index={index}
+          modal={MODAL}
           render={<ToolbarButton />}
           title="Epic"
           className={BUTTON}

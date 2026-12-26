@@ -3,6 +3,7 @@ import { PencilIcon } from 'lucide-react'
 import { useState } from 'react'
 import { IconButton, INPUT } from '@renderer/components/ui'
 import { cn } from '@renderer/lib/utils'
+import { useTyped } from '@renderer/store/unsaved'
 import { useWorkspace, type Edit } from '@renderer/store/workspace'
 
 const LOOK = 'text-[17px] leading-snug font-semibold'
@@ -14,9 +15,12 @@ export function Title({ bead }: { bead: Bead }): React.JSX.Element {
   // The keyboard goes back to the button it left, but a click elsewhere keeps its own focus.
   const [byKey, setByKey] = useState(false)
 
+  const value = edit?.text.replace(/\s*\n\s*/g, ' ').trim()
+  const changed = edit && value && value !== edit.from
+  useTyped(changed ? `the title of ${bead.id}` : null)
+
   const finish = (key: 'Enter' | 'Escape' | null): void => {
-    const value = edit?.text.replace(/\s*\n\s*/g, ' ').trim()
-    if (edit && value && key !== 'Escape' && value !== edit.from)
+    if (changed && key !== 'Escape')
       void change([bead.id], { field: 'title', value, from: edit.from })
     setByKey(key !== null)
     setEdit(null)

@@ -2,7 +2,7 @@
 // as ever, but can't be seen or clicked, and never take the focus from the app in front. Electron
 // loads this before the app (`launch` in app.ts); the tests' own clicks and keys go straight to the
 // page, so none of this stops them. CommonJS, since Electron's `-r` requires it.
-const { app, screen } = require('electron')
+const { app, dialog, screen } = require('electron')
 
 app.on('browser-window-created', (_event, window) => {
   window.setOpacity(0)
@@ -19,6 +19,13 @@ app.on('browser-window-created', (_event, window) => {
   window.show = () => window.showInactive()
   window.focus = () => window.showInactive()
 })
+
+// A question a test didn't answer would be on the screen, and hold the app open. It goes back.
+dialog.showMessageBox = async (...args) => {
+  const { message, cancelId = 0 } = args.at(-1)
+  console.error(`Untai asked: ${message}`)
+  return { response: cancelId, checkboxChecked: false }
+}
 
 // Past the bottom right corner of the displays; macOS keeps some 40 pixels of it on screen.
 function tuckAway(window) {

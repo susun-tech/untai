@@ -246,8 +246,8 @@ function Shares({ shares, none }: { shares: Share[]; none: string }): React.JSX.
 
 function Row({ share, children }: { share: Share; children: ReactNode }): React.JSX.Element {
   return (
-    <li className="flex h-7 items-center gap-2 px-2">
-      <span title={share.value || undefined} className="min-w-0 flex-1 truncate">
+    <li className="flex min-h-7 items-center gap-2 px-2">
+      <span title={share.value || undefined} className="truncate-in-bead min-w-0 flex-1">
         {children}
       </span>
       <ProgressRing done={share.done} total={share.total} />

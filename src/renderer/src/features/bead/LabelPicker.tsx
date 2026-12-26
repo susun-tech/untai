@@ -40,8 +40,11 @@ export function LabelPicker({ bead }: { bead: Bead }): React.JSX.Element {
 // have goes on the rest first. The rest of the props are the button's.
 export function LabelChoices({
   beads: chosen,
+  modal = false,
   ...trigger
-}: { beads: Bead[] } & ComponentProps<typeof ComboboxTrigger>): React.JSX.Element {
+}: { beads: Bead[]; modal?: 'pointer' | false } & ComponentProps<
+  typeof ComboboxTrigger
+>): React.JSX.Element {
   const beads = useWorkspace((s) => s.beads)
   const change = useWorkspace((s) => s.change)
   const all = useMemo(() => labelsIn(beads), [beads])
@@ -62,8 +65,7 @@ export function LabelChoices({
       keepQuery
       autoHighlight
       container={document.body}
-      // A press outside it only closes it, and leaves the beads selected.
-      modal={chosen.length > 1 ? 'pointer' : false}
+      modal={modal}
       value={labels}
       onValueChange={(next, { reason }) => {
         // Backspace in an empty search, which would take off a label nobody pointed at.
