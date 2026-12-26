@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
@@ -84,22 +84,35 @@ type Globals = typeof globalThis & { asked: string[]; reply: (button: string) =>
 
 const FAILS = 'echo "disk full" >&2; exit 1'
 
+interface Held {
+  bd: string
+  letGo: () => void
+  // Once bd has finished. Asking bd itself again and again would hold it up: it lets one at a time in.
+  done: () => Promise<void>
+}
+
 // A bd that keeps `command` waiting until it is let go, then does `then`.
-function heldBd(name: string, command: string, then = ':'): { bd: string; letGo: () => void } {
+function heldBd(name: string, command: string, then = ':'): Held {
   const go = join(bin, `${name}-go`).replaceAll('\\', '/')
+  const over = join(bin, `${name}-over`).replaceAll('\\', '/')
   const wait = `until [ -e '${go}' ]; do sleep 0.1; done`
-  const script = `if [ "$1" = ${command} ]; then ${wait}; ${then}; fi\nexec bd "$@"`
-  return { bd: standIn(bin, name, script), letGo: () => writeFileSync(go, '') }
+  const real = `bd "$@"; code=$?; : > '${over}'; exit $code`
+  const script = `if [ "$1" = ${command} ]; then ${wait}; ${then}; ${real}; fi\nexec bd "$@"`
+  return {
+    bd: standIn(bin, name, script),
+    letGo: () => writeFileSync(go, ''),
+    done: () => expect.poll(() => existsSync(over), { timeout: 30_000 }).toBe(true)
+  }
 }
 
 // A bead of its own is on its way to In progress.
 async function whileSaving(
   name: string,
   then: string,
-  run: (t: TestApp, bead: string, letGo: () => void) => Promise<void>
+  run: (t: TestApp, bead: string, letGo: () => void, done: Held['done']) => Promise<void>
 ): Promise<void> {
   const bead = ledger.add(name)
-  const { bd, letGo } = heldBd(name, 'update', then)
+  const { bd, letGo, done } = heldBd(name, 'update', then)
   const t = await launch({ UNTAI_BD: bd })
   try {
     await chooseFolder(t, ledger.path)
@@ -107,7 +120,7 @@ async function whileSaving(
     await t.page.keyboard.press('Shift+ArrowRight')
     const moved = t.page.getByRole('region', { name: 'In progress' })
     await expect(moved.locator(`[data-bead="${bead}"]`)).toBeVisible()
-    await run(t, bead, letGo)
+    await run(t, bead, letGo, done)
   } finally {
     letGo()
     await t.close()
@@ -160,7 +173,7 @@ test.describe('on a Mac, where closing the window waits too', () => {
       expect(ledger.get(bead).status).toBe('in_progress')
     }))
   test('closed anyway and opened again, nobody is closing it any more', () =>
-    whileSaving('mac-anyway', ':', async (t, bead, letGo) => {
+    whileSaving('mac-anyway', ':', async (t, bead, letGo, done) => {
       await answer(t, 'Close Anyway')
       await closeWindow(t)
       await closeWindow(t)
@@ -177,7 +190,8 @@ test.describe('on a Mac, where closing the window waits too', () => {
         await write(again, 'Half a thought')
         await answer(t)
         letGo()
-        await expect.poll(() => ledger.get(bead).status).toBe('in_progress')
+        await done()
+        expect(ledger.get(bead).status).toBe('in_progress')
         await again.page.waitForTimeout(1000)
         expect(await asked(t)).toEqual([])
       } finally {
@@ -216,7 +230,7 @@ test('the way out of a slow save asks about a text too', async () => {
 })
 
 test('going back calls off a quit that was waiting as well', async () => {
-  await whileSaving('called-back', ':', async (t, bead, letGo) => {
+  await whileSaving('called-back', ':', async (t, bead, letGo, done) => {
     await quit(t)
     await write(t, 'Half a thought')
     const dialog = t.page.getByRole('dialog', { name: 'New bead' })
@@ -226,7 +240,8 @@ test('going back calls off a quit that was waiting as well', async () => {
     await expect.poll(() => asked(t)).toHaveLength(1)
     await reply(t, 'Go Back')
     letGo()
-    await expect.poll(() => ledger.get(bead).status).toBe('in_progress')
+    await done()
+    expect(ledger.get(bead).status).toBe('in_progress')
     await dialog.getByRole('button', { name: 'Create bead' }).click()
     await expect(t.page.getByText('Half a thought').first()).toBeVisible()
     await expect.poll(() => maySignOut(t)).toBe('answered 1')
@@ -250,11 +265,12 @@ test.describe('as Windows shuts down', () => {
 
   test('it stays open if the shutdown is called off meanwhile', async () => {
     test.skip(process.platform !== 'win32')
-    await whileSaving('called-off', ':', async (t, bead, letGo) => {
+    await whileSaving('called-off', ':', async (t, bead, letGo, done) => {
       expect(await maySignOut(t)).toBe('answered 0')
       await send(t, WM_ENDSESSION)
       letGo()
-      await expect.poll(() => ledger.get(bead).status).toBe('in_progress')
+      await done()
+      expect(ledger.get(bead).status).toBe('in_progress')
       // Nothing is being saved any more, and it is still there to say so.
       await expect.poll(() => maySignOut(t), { timeout: 20_000 }).toBe('answered 1')
       await expect(t.page.locator(`[data-bead="${bead}"]`)).toBeVisible()
