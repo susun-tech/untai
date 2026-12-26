@@ -124,6 +124,10 @@ test('after a change that failed, undo takes back the one before it', async () =
     await saved(bead, { title: 'Second name' })
     await rename('Third name')
     await expect(page.getByText('disk full').first()).toBeVisible()
+    const card = page.locator(`[data-bead="${bead}"]`)
+    await expect(card).toContainText('Second name', { timeout: 1500 })
+    // The third is back in its field, to be tried again.
+    await page.keyboard.press('Escape')
     await expect(panel.getByRole('heading', { name: 'Second name' })).toBeVisible({ timeout: 1500 })
     await page.keyboard.press('ControlOrMeta+z')
     await saved(bead, { title: 'First name' })

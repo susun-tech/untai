@@ -20,6 +20,7 @@ const api: Api = {
     list: () => invoke('projects:list'),
     choose: () => invoke('projects:choose'),
     open: (path) => invoke('projects:open', path),
+    mayLeave: () => invoke('projects:mayLeave'),
     forget: (path) => invoke('projects:forget', path),
     me: (path) => invoke('projects:me', path)
   },
@@ -50,7 +51,8 @@ const api: Api = {
     later: () => invoke('updates:later'),
     onChanged: (listener) => listen('updates:changed', listener)
   },
-  setUnsaved: (texts) => invoke('app:setUnsaved', texts),
+  setUnsaved: (texts, sending) => invoke('app:setUnsaved', texts, sending),
+  mayDropBead: () => invoke('app:mayDropBead'),
   onChanged: (listener) => listen('beads:changed', listener)
 }
 

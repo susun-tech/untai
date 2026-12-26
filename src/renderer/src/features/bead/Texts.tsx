@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
 import { fieldLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
-import { editKey, useSending, whileSending } from '@renderer/store/unsaved'
+import { editKey, useSending, whileSending, wording } from '@renderer/store/unsaved'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Prose } from './Prose'
 
@@ -98,8 +98,11 @@ function Text({
     if (!edit || saving) return
     const value = edit.text.trimEnd()
     if (edit.text === text || value === text) return stop()
-    await whileSending(key, async () => {
-      if (!(await change([id], { field, value, from: text }))) return
+    const { project } = useWorkspace.getState()
+    await whileSending(key, wording(field, id), async (saved) => {
+      if (!(await change([id], { field, value, from: text }, saved))) return
+      // A copy of the project has a bead of the same id, and may be open by now.
+      if (useWorkspace.getState().project !== project) return
       onSaved(value)
       stop()
     })

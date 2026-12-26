@@ -363,6 +363,7 @@ test.describe('with something typed and not saved', () => {
       await expect
         .poll(() => asked(t))
         .toEqual([`Quit without saving? You haven’t saved a new bead. ${LOSES}`])
+      await answer(t, 'Discard')
       await dialog.getByRole('button', { name: 'Cancel' }).click()
       await expect(dialog).toHaveCount(0)
       await expect.poll(() => maySignOut(t)).toBe('answered 1')

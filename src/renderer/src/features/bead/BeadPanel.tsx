@@ -24,7 +24,7 @@ import {
 } from '@renderer/lib/labels'
 import { MAC, withCommand } from '@renderer/lib/platform'
 import { cn } from '@renderer/lib/utils'
-import { commentKey, useSending, whileSending } from '@renderer/store/unsaved'
+import { commentKey, commentWording, useSending, whileSending } from '@renderer/store/unsaved'
 import { useWorkspace } from '@renderer/store/workspace'
 import { AssigneePicker } from './AssigneePicker'
 import { EpicPicker } from './EpicPicker'
@@ -392,8 +392,11 @@ function Comments({ detail }: { detail: BeadDetail }): React.JSX.Element {
 
   const send = async (): Promise<void> => {
     if (!draft.trim() || sending) return
-    await whileSending(commentKey(detail.id), async () => {
-      if (await comment(detail.id, draft.trim())) setDraft('')
+    const { project } = useWorkspace.getState()
+    await whileSending(commentKey(detail.id), commentWording(detail.id), async (saved) => {
+      const worked = await comment(detail.id, draft.trim(), saved)
+      // A copy of the project has a bead of the same id, and may be open by now.
+      if (worked && useWorkspace.getState().project === project) setDraft('')
     })
   }
 

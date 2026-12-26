@@ -2,7 +2,8 @@ import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electro
 import type { IpcResult } from '@shared/api'
 import type { Change, NewBead, Project, SettingsSection, Theme } from '@shared/types'
 import { change, comment, create, load, me, memories, show, sync, unsent } from './bd'
-import { forgetProject, knownProject, listProjects, openProject } from './projects'
+import { mayDropBead, switchProject } from './leaving'
+import { forgetProject, knownProject, listProjects, openProject, rememberProject } from './projects'
 import { getSettings, setTheme } from './settings'
 import {
   allowChecks,
@@ -31,8 +32,12 @@ function handle<A extends unknown[], T>(
   })
 }
 
-async function open(event: IpcMainInvokeEvent, folder: string): Promise<Project> {
-  const project = await openProject(folder)
+// Null if the user would rather stay in the one that is open.
+async function open(event: IpcMainInvokeEvent, folder: string): Promise<Project | null> {
+  // Not left before the other is known to open, nor after it is watched in place of this one.
+  const project = await switchProject(() => openProject(folder))
+  if (!project) return null
+  rememberProject(project)
   watchProject(event.sender, project.path)
   return project
 }
@@ -50,6 +55,7 @@ export function registerIpc(): void {
     return filePaths.length ? open(event, filePaths[0]) : null
   })
   handle('projects:open', (event, path: string) => open(event, knownProject(path)))
+  handle('projects:mayLeave', async () => (await switchProject(async () => true)) ?? false)
   handle('projects:forget', (_event, path: string) => forgetProject(path))
   handle('projects:me', (_event, path: string) => me(knownProject(path)))
 
@@ -70,7 +76,10 @@ export function registerIpc(): void {
     sync(knownProject(project), anyway === true)
   )
 
-  handle('app:setUnsaved', (_event, texts: string[]) => setUnsaved(texts))
+  handle('app:setUnsaved', (_event, texts: string[], sending: string[]) =>
+    setUnsaved(texts, sending)
+  )
+  handle('app:mayDropBead', () => mayDropBead())
 
   handle('settings:get', () => getSettings())
   handle('settings:setTheme', (_event, theme: Theme) => setTheme(theme))

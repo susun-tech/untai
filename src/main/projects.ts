@@ -29,9 +29,11 @@ export async function openProject(folder: string): Promise<Project> {
   await checkBd()
   const found = await where(folder)
   const path = basename(found.path) === '.beads' ? dirname(found.path) : folder
-  const project = { path, name: basename(path), prefix: found.prefix, openedAt: Date.now() }
-  save([project, ...listProjects().filter((p) => p.path !== path)])
-  return project
+  return { path, name: basename(path), prefix: found.prefix, openedAt: Date.now() }
+}
+
+export function rememberProject(project: Project): void {
+  save([project, ...listProjects().filter((p) => p.path !== project.path)])
 }
 
 export function forgetProject(path: string): void {
