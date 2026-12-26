@@ -59,6 +59,12 @@ const closeWindow = ({ app }: TestApp): Promise<void> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
 const quit = ({ app }: TestApp): Promise<void> => app.evaluate(({ app }) => app.quit())
 
+// Starts on a new bead.
+async function write({ page }: TestApp, title: string): Promise<void> {
+  await page.getByRole('button', { name: 'New bead' }).first().click()
+  await page.getByRole('textbox', { name: 'Title' }).fill(title)
+}
+
 // Leaves the app's next question up until `reply`.
 const holdQuestion = ({ app }: TestApp): Promise<void> =>
   app.evaluate(({ dialog }) => {
@@ -133,40 +139,87 @@ test.describe('off macOS, where closing the window quits', () => {
   })
 })
 
-test('on a Mac, closing the window waits too, and stays to say that a change failed', async () => {
+test.describe('on a Mac, where closing the window waits too', () => {
   test.skip(process.platform !== 'darwin')
   const windows = (t: TestApp): Promise<number> =>
     t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
-  await whileSaving('mac-fails', FAILS, async (t, _, letGo) => {
-    await closeWindow(t)
+  test('a change that fails keeps it open to say so', () =>
+    whileSaving('mac-fails', FAILS, async (t, _, letGo) => {
+      await closeWindow(t)
+      letGo()
+      await expect(t.page.getByText('disk full').first()).toBeVisible()
+    }))
+  test('it closes once they are saved', () =>
+    whileSaving('mac-works', ':', async (t, bead, letGo) => {
+      await answer(t)
+      await closeWindow(t)
+      await closeWindow(t)
+      await expect.poll(async () => (await asked(t))[0]).toMatch(/^Untai is still saving/)
+      letGo()
+      await expect.poll(() => windows(t)).toBe(0)
+      expect(ledger.get(bead).status).toBe('in_progress')
+    }))
+  test('closed anyway and opened again, nobody is closing it any more', () =>
+    whileSaving('mac-anyway', ':', async (t, bead, letGo) => {
+      await answer(t, 'Close Anyway')
+      await closeWindow(t)
+      await closeWindow(t)
+      await expect.poll(() => windows(t)).toBe(0)
+
+      const opened = t.app.waitForEvent('window')
+      await t.app.evaluate(({ app }) => {
+        app.emit('activate')
+      })
+      const again = { ...t, page: await opened }
+      const other = new Ledger()
+      try {
+        await chooseFolder(again, other.path)
+        await write(again, 'Half a thought')
+        await answer(t)
+        letGo()
+        await expect.poll(() => ledger.get(bead).status).toBe('in_progress')
+        await again.page.waitForTimeout(1000)
+        expect(await asked(t)).toEqual([])
+      } finally {
+        await t.close()
+        other.remove()
+      }
+    }))
+})
+
+test('a change that has failed already keeps the app open without a question', async () => {
+  await whileSaving('failed-first', FAILS, async (t, _, letGo) => {
+    await answer(t)
+    await quit(t)
+    await write(t, 'Half a thought')
     letGo()
     await expect(t.page.getByText('disk full').first()).toBeVisible()
+    await t.page.waitForTimeout(1000)
+    expect(await asked(t)).toEqual([])
+    await quit(t)
+    await expect.poll(() => asked(t)).toHaveLength(1)
   })
-  await whileSaving('mac-works', ':', async (t, bead, letGo) => {
-    await answer(t)
-    await closeWindow(t)
-    await closeWindow(t)
+})
+
+test('the way out of a slow save asks about a text too', async () => {
+  await whileSaving('way-out', ':', async (t) => {
+    await holdQuestion(t)
+    await quit(t)
+    await quit(t)
     await expect.poll(async () => (await asked(t))[0]).toMatch(/^Untai is still saving/)
-    letGo()
-    await expect.poll(() => windows(t)).toBe(0)
-    expect(ledger.get(bead).status).toBe('in_progress')
-  })
-  await whileSaving('mac-anyway', ':', async (t, bead, letGo) => {
-    await answer(t, 'Close Anyway')
-    await closeWindow(t)
-    await closeWindow(t)
-    await expect.poll(() => windows(t)).toBe(0)
-    letGo()
-    await expect.poll(() => ledger.get(bead).status).toBe('in_progress')
+    await write(t, 'Half a thought')
+    await reply(t, 'Quit Anyway')
+    await expect.poll(async () => (await asked(t))[1]).toMatch(/^Quit without saving/)
+    await reply(t, 'Go Back')
+    await expect(t.page.getByRole('textbox', { name: 'Title' })).toHaveValue('Half a thought')
   })
 })
 
 test('going back calls off a quit that was waiting as well', async () => {
   await whileSaving('called-back', ':', async (t, bead, letGo) => {
     await quit(t)
-    await t.page.getByRole('button', { name: 'New bead' }).first().click()
+    await write(t, 'Half a thought')
     const dialog = t.page.getByRole('dialog', { name: 'New bead' })
-    await dialog.getByRole('textbox', { name: 'Title' }).fill('Half a thought')
     await holdQuestion(t)
     // However often it is pressed, it is one question.
     for (let presses = 0; presses < 3; presses++) await quit(t)
@@ -210,11 +263,11 @@ test.describe('as Windows shuts down', () => {
 
   test('called off, it leaves a quit that comes after it alone', async () => {
     test.skip(process.platform !== 'win32')
-    await whileSaving('called-off-quit', ':', async (t, bead, letGo) => {
+    await whileSaving('called-off-quit', ':', async (t, _, letGo) => {
       expect(await maySignOut(t)).toBe('answered 0')
       await send(t, WM_ENDSESSION)
-      await t.page.locator(`[data-bead="${bead}"]`).dblclick()
-      await t.page.getByRole('textbox', { name: 'Add a comment' }).fill('Half a thought')
+      // An open bead has no comment box until it is read, which waits for the change.
+      await write(t, 'Half a thought')
       // A second question would be answered with Go Back, and the app would stay.
       await answer(t, 'Quit Anyway')
       const gone = t.app.waitForEvent('close')

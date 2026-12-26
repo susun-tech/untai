@@ -54,7 +54,9 @@ export function watchProject(contents: WebContents, project: string): void {
   try {
     const watcher = watch(beads, { recursive: true }, (_event, name) => {
       touched ||= name === 'last-touched'
-      timer ??= setTimeout(check, Math.max(300, told + APART - Date.now()))
+      // No longer than that either, if the clock was put back.
+      const wait = Math.min(APART, Math.max(300, told + APART - Date.now()))
+      timer ??= setTimeout(check, wait)
     })
     watcher.on('error', () => unwatch(id))
     watcher.on('close', () => clearTimeout(timer))

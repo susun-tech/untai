@@ -74,7 +74,8 @@ async function leave(mine: Leaving): Promise<void> {
   const before = wait()
   // Windows gets its answer first.
   await new Promise(setImmediate)
-  while (leaving === mine && (wouldLoseText() || isSaving()))
+  // Until a change fails, or it is all called off.
+  while (leaving === mine && worked && mine.ways.size > 0 && (wouldLoseText() || isSaving()))
     await (wouldLoseText() ? ask(mine) : wait())
   if (leaving !== mine) return
   await before
@@ -133,7 +134,7 @@ async function askToLoseText({ ways }: Leaving): Promise<void> {
 let offering = false
 
 // Asked again, it offers a way out of a bd that never answers.
-async function offer({ ways, over }: Leaving, way: 'close' | 'quit'): Promise<void> {
+async function offer(mine: Leaving, way: 'close' | 'quit'): Promise<void> {
   if (offering || asking) return
   offering = true
   const closing = way === 'close'
@@ -146,11 +147,13 @@ async function offer({ ways, over }: Leaving, way: 'close' | 'quit'): Promise<vo
     buttons: ['Keep Waiting', closing ? 'Close Anyway' : 'Quit Anyway'],
     defaultId: 0,
     cancelId: 0,
-    signal: over.signal
+    signal: mine.over.signal
   })
   offering = false
-  if (response !== 1 || over.signal.aborted) return
+  if (response !== 1 || mine.over.signal.aborted) return
+  // Something was typed meanwhile, or a comment on its way failed.
+  if (wouldLoseText()) return ask(mine)
   if (!closing) return app.exit()
-  ways.delete('close')
+  mine.ways.delete('close')
   getMainWindow()?.destroy()
 }

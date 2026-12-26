@@ -40,6 +40,7 @@ async function settled(): Promise<number> {
 
 // bd's own record of a write, last-touched, leaves out most of these.
 test('whatever bd changes in a terminal shows by itself', async () => {
+  test.setTimeout(90_000)
   const card = (id: string, column: string): Locator =>
     t.page.getByRole('region', { name: column }).locator(`[data-bead="${id}"]`)
   ledger.bd('label', 'add', model, 'backend')

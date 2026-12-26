@@ -130,8 +130,8 @@ function stillHolds(bead: Bead, to: BeadChange): boolean {
   return (bead[to.field] ?? '') === to.value
 }
 
-function applied(bead: Bead, to: BeadChange): Bead {
-  if (isLong(to)) return bead
+function applied(bead: Bead, to: BeadChange | undefined): Bead {
+  if (!to || isLong(to)) return bead
   if (to.field === 'status') return withStatus(bead, to.value)
   if (to.field !== 'label') return { ...bead, [to.field]: to.value }
   const others = (bead.labels ?? []).filter((label) => label !== to.value)
@@ -197,12 +197,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
   ): Promise<boolean> {
     const ids = changes.flatMap((change) => change.ids)
     const next = new Map(changes.flatMap(({ ids, to }) => ids.map((id) => [id, to])))
-    set((s) => ({
-      beads: s.beads.map((b) => {
-        const to = next.get(b.id)
-        return to ? applied(b, to) : b
-      })
-    }))
+    set((s) => ({ beads: s.beads.map((b) => applied(b, next.get(b.id))) }))
     return write(`Couldn’t ${doing} ${pointedAt(ids)}`, async (path) => {
       const answer = await window.api.beads.change(path, changes)
       const refused = answer.filter(({ id }) => !skip?.has(id))
@@ -339,7 +334,14 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
           action: { label: 'Undo', dismiss: false, onAction: () => void putBack(change) }
         })
       })
-      if (!answered) forgetIt()
+      if (!answered) {
+        forgetIt()
+        // Before it is read back, since ⌘Z may come first, for the change before this one.
+        const from = new Map(beads.map((bead) => [bead.id, bead.from]))
+        set((s) => ({
+          beads: s.beads.map((b) => (stillHolds(b, to) ? applied(b, from.get(b.id)) : b))
+        }))
+      }
       return worked
     },
     undo: async () => {
