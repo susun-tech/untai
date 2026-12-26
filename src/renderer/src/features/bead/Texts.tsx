@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { Button, IconButton, INPUT } from '@renderer/components/ui'
 import { fieldLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
+import { editKey, useSending, whileSending } from '@renderer/store/unsaved'
 import { useWorkspace } from '@renderer/store/workspace'
 import { Prose } from './Prose'
 
@@ -11,8 +12,6 @@ const FIELDS: LongText[] = ['description', 'acceptance_criteria', 'design', 'not
 
 // Where the focus goes next. Nowhere when the panel opens on something half written.
 type Focus = { field: LongText; on: 'text' | 'button' } | null
-
-const keyOf = (id: string, field: LongText): string => `${id} ${field}`
 
 // The bead's long texts, then a button for each it doesn't have.
 export function Texts({
@@ -24,7 +23,7 @@ export function Texts({
 }): React.JSX.Element {
   const edits = useWorkspace((s) => s.edits)
   const [focus, setFocus] = useState<Focus>(null)
-  const missing = FIELDS.filter((field) => !bead[field] && !edits[keyOf(bead.id, field)])
+  const missing = FIELDS.filter((field) => !bead[field] && !edits[editKey(bead.id, field)])
 
   return (
     <>
@@ -48,7 +47,7 @@ export function Texts({
               autoFocus={focus?.field === field && focus.on === 'button'}
               onClick={() => {
                 setFocus({ field, on: 'text' })
-                useWorkspace.getState().setEdit(keyOf(bead.id, field), { from: '', text: '' })
+                useWorkspace.getState().setEdit(editKey(bead.id, field), { from: '', text: '' })
               }}
               className="h-6 px-2 text-[12px] font-normal text-muted"
             >
@@ -79,11 +78,11 @@ function Text({
   onFocus: (on: 'text' | 'button' | null) => void
   onSaved: (text: string) => void
 }): React.JSX.Element {
-  const key = keyOf(id, field)
+  const key = editKey(id, field)
   const label = fieldLabel(field)
   const edit = useWorkspace((s) => s.edits[key])
   const { change, setEdit } = useWorkspace.getState()
-  const [saving, setSaving] = useState(false)
+  const saving = useSending(key)
   const form = useRef<HTMLFormElement>(null)
 
   const start = (): void => {
@@ -99,12 +98,11 @@ function Text({
     if (!edit || saving) return
     const value = edit.text.trimEnd()
     if (edit.text === text || value === text) return stop()
-    setSaving(true)
-    if (await change([id], { field, value, from: text })) {
+    await whileSending(key, async () => {
+      if (!(await change([id], { field, value, from: text }))) return
       onSaved(value)
       stop()
-    }
-    setSaving(false)
+    })
   }
 
   if (!edit)

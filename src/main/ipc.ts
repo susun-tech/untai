@@ -14,6 +14,7 @@ import {
   setInstalls,
   updateState
 } from './updates'
+import { setUnsaved } from './unsaved'
 import { watchProject } from './watch'
 import { openSettingsWindow } from './windows'
 
@@ -68,6 +69,8 @@ export function registerIpc(): void {
   handle('beads:sync', (_event, project: string, anyway: boolean) =>
     sync(knownProject(project), anyway === true)
   )
+
+  handle('app:setUnsaved', (_event, texts: string[]) => setUnsaved(texts))
 
   handle('settings:get', () => getSettings())
   handle('settings:setTheme', (_event, theme: Theme) => setTheme(theme))

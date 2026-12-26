@@ -50,6 +50,7 @@ const api: Api = {
     later: () => invoke('updates:later'),
     onChanged: (listener) => listen('updates:changed', listener)
   },
+  setUnsaved: (texts) => invoke('app:setUnsaved', texts),
   onChanged: (listener) => listen('beads:changed', listener)
 }
 

@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import type { Bead } from '@shared/types'
 import { Ledger, chooseFolder, launch, type TestApp } from './app'
+import { standIn } from './standIn'
 
 let t: TestApp
 let ledger: Ledger
@@ -94,4 +98,37 @@ test('an undo does not overwrite what someone else changed since', async () => {
   await expect(said('It has changed again since.')).toBeVisible()
   await expect(undo()).toHaveCount(0)
   expect(ledger.get(model).status).toBe('blocked')
+})
+
+test('after a change that failed, undo takes back the one before it', async () => {
+  const bin = mkdtempSync(join(tmpdir(), 'untai-bd-'))
+  // Refuses one title, and is slow to read everything back after that.
+  const failed = join(bin, 'failed').replaceAll('\\', '/')
+  const refuses = `case "$1 $*" in update*Third*) touch '${failed}'; echo "disk full" >&2; exit 1;; esac`
+  const slow = `if [ "$1" = list ] && [ -e '${failed}' ]; then sleep 3; fi`
+  const bead = ledger.add('First name')
+  const other = await launch({
+    UNTAI_BD: standIn(bin, 'refusing', `${refuses}\n${slow}\nexec bd "$@"`)
+  })
+  try {
+    const { page } = other
+    await chooseFolder(other, ledger.path)
+    await page.locator(`[data-bead="${bead}"]`).dblclick()
+    const panel = page.getByRole('complementary', { name: bead })
+    const rename = async (title: string): Promise<void> => {
+      await panel.getByRole('button', { name: 'Edit title' }).click()
+      await panel.getByRole('textbox', { name: 'Title' }).fill(title)
+      await page.keyboard.press('Enter')
+    }
+    await rename('Second name')
+    await saved(bead, { title: 'Second name' })
+    await rename('Third name')
+    await expect(page.getByText('disk full').first()).toBeVisible()
+    await expect(panel.getByRole('heading', { name: 'Second name' })).toBeVisible({ timeout: 1500 })
+    await page.keyboard.press('ControlOrMeta+z')
+    await saved(bead, { title: 'First name' })
+  } finally {
+    await other.close()
+    rmSync(bin, { recursive: true, force: true })
+  }
 })

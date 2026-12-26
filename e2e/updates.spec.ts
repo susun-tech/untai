@@ -2,7 +2,16 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { Ledger, chooseFolder, launch, openSettings, pressInMenu, type TestApp } from './app'
+import {
+  Ledger,
+  answer,
+  asked,
+  chooseFolder,
+  launch,
+  openSettings,
+  pressInMenu,
+  type TestApp
+} from './app'
 import { standIn } from './standIn'
 
 // An app that may update itself (UNTAI_UPDATES), with nothing reaching the network: the library's
@@ -316,6 +325,14 @@ test('in a project it is a pill, which downloads, says how far, and warns about 
   await ready.getByRole('button', { name: 'Later' }).click()
   await expect(pill(t, 'Update ready')).toHaveCount(0)
   expect((await calls(t)).installs).toBe(0)
+
+  // Having warned, it doesn't ask again.
+  await pressInMenu(t, 'Check for Updates…')
+  await pill(t, 'Update ready').click()
+  await answer(t)
+  await ready.getByRole('button', { name: 'Update anyway' }).click()
+  await expect.poll(async () => (await calls(t)).installs).toBe(1)
+  expect(await asked(t)).toEqual([])
   await t.close()
 })
 
@@ -547,6 +564,32 @@ test('an update refused while changes are being saved waits for them, then opens
     .toEqual(REFUSED)
   expect((await calls(t)).installs).toBe(0)
   expect(ledger.get(other).status).toBe('in_progress')
+  await t.close()
+})
+
+test('going back once an update was refused leaves a later quit only a quit', async () => {
+  const t = await launchUpdatable({ UNTAI_BD: slowBd('slow-back', ':') })
+  await chooseFolder(t, ledger.path)
+  await makeReady(t)
+  const other = ledger.add('Refused with text')
+  const card = t.page.locator(`[data-bead="${other}"]`)
+  await card.dblclick()
+  const comment = t.page.getByRole('textbox', { name: 'Add a comment' })
+  await comment.fill('Half written')
+  await card.focus()
+  await t.page.keyboard.press('Shift+ArrowRight')
+  await answer(t)
+  await pill(t, 'Update ready').click()
+  await t.page.getByRole('button', { name: 'Update anyway' }).click()
+  await emit(t, 'error', new Error('read-only volume'))
+  await expect.poll(() => asked(t), { timeout: 30_000 }).toHaveLength(1)
+  await expect(comment).toHaveValue('Half written')
+  await comment.fill('')
+  // It would say that the update failed, and open again, had that still been under way.
+  await noteRestart(t)
+  const gone = t.app.waitForEvent('close')
+  await t.app.evaluate(({ app }) => app.quit())
+  await gone
   await t.close()
 })
 

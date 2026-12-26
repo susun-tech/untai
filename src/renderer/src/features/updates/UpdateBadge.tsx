@@ -10,7 +10,7 @@ import { useState, type ComponentProps } from 'react'
 import { Button } from '@renderer/components/ui'
 import { cn } from '@renderer/lib/utils'
 import { notSaved, useUpdates } from '@renderer/store/updates'
-import { useWorkspace } from '@renderer/store/workspace'
+import { useUnsaved } from '@renderer/store/unsaved'
 import { afterDownload } from './words'
 
 // For what arrives on its own.
@@ -42,10 +42,7 @@ export function UpdateActions({
   state: UpdateState
   onDone?: () => void
 }): React.JSX.Element {
-  const unsaved = useWorkspace(
-    (s) =>
-      Object.values(s.drafts).some((text) => text.trim()) || Object.values(s.edits).some(Boolean)
-  )
+  const unsaved = useUnsaved((s) => s.texts.length > 0)
   const act = (action: () => Promise<void>): void => {
     action().catch(notSaved)
     onDone?.()

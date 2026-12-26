@@ -55,8 +55,9 @@ export function EpicPicker({
 export function EpicChoices({
   beads,
   index,
+  modal = false,
   ...trigger
-}: { beads: Bead[]; index: Index } & ComponentProps<
+}: { beads: Bead[]; index: Index; modal?: 'pointer' | false } & ComponentProps<
   typeof ComboboxTrigger
 >): React.JSX.Element | null {
   const change = useWorkspace((s) => s.change)
@@ -71,8 +72,7 @@ export function EpicChoices({
     <Combobox
       autoHighlight
       container={document.body}
-      // A press outside it only closes it, and leaves the beads selected.
-      modal={beads.length > 1 ? 'pointer' : false}
+      modal={modal}
       value={current === undefined ? null : current || NONE}
       onValueChange={(key) => {
         const value = key === NONE ? '' : key

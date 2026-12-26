@@ -139,7 +139,8 @@ test('the headings of the list sort it, in step with the Sort button', async () 
 
 test('a right-click on the headings says which columns to show', async () => {
   const { page } = t
-  const heading = (name: RegExp): Locator => open().getByRole('button', { name })
+  const heading = (name: RegExp): Locator =>
+    open().locator('h2 ~ button').and(page.getByRole('button', { name }))
   const column = (name: string): Locator => page.getByRole('menuitemcheckbox', { name })
   const row = open().locator('[data-bead]', { hasText: 'Add a logo' })
   const author = await row.locator('[title]').nth(-4).textContent()
@@ -170,7 +171,7 @@ test('a right-click on the headings says which columns to show', async () => {
   }
   await expect(heading(/./)).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await open().getByRole('group', { name: 'Columns' }).focus()
+  await open().getByRole('heading').getByRole('button').focus()
   await page.keyboard.press('Shift+F10')
   await column('Created').click()
   // In a narrow list Created is the first to go, but it has the room of the others now.
@@ -189,6 +190,30 @@ test('a right-click on the headings says which columns to show', async () => {
   await page.keyboard.press('Escape')
   await expect(heading(/./)).toHaveText(['Author', 'Assignee', 'Created', 'Updated'])
   await expect(heading(/^Created/)).toBeVisible()
+})
+
+test('what a filter hides stays ticked, an epic that only its filter lists too', async () => {
+  const { page } = t
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+  const rows = page.locator('[data-bead]')
+  const only = async (type: string): Promise<void> => {
+    await page.getByRole('button', { name: 'Filter', exact: true }).click()
+    await page.keyboard.type('type')
+    await page.getByRole('option', { name: type }).click()
+    await page.keyboard.press('Escape')
+  }
+  const clear = page.getByRole('button', { name: 'Clear', exact: true })
+  await only('Epic')
+  const epic = rows.filter({ hasText: 'Billing' })
+  await epic.locator('[data-tick]').click()
+  await expect(epic).toHaveAttribute('aria-checked', 'true')
+  await clear.click()
+  await expect(epic).toHaveCount(0)
+  await rows.filter({ hasText: 'Yearly plan' }).locator('[data-tick]').click()
+  await only('Epic')
+  await expect(epic).toHaveAttribute('aria-checked', 'true')
+  await clear.click()
+  await page.keyboard.press('Escape')
 })
 
 test('sorting a list scrolled down goes back to the start of the group in view', async () => {

@@ -1,6 +1,7 @@
 import type { Bead } from '@shared/types'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
 import { Listbox, ListboxGroup, ListboxItem, type ListboxController } from '@ui-sdk/react/listbox'
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronRightIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PriorityLevel, StatusMark } from '@renderer/components/marks'
 import {
@@ -88,19 +89,31 @@ const NOTHING_TO_TYPE = '\u200b'
 
 export function List({
   columns,
+  unfiltered,
+  folded,
   index,
   chosen,
+  ticking,
   controller,
+  onFold,
   onSelectAll
 }: {
   columns: Column[]
+  // Every bead of the view, with those a filter hides.
+  unfiltered: Bead[]
+  // The statuses whose beads are hidden.
+  folded: string[]
   index: Index
   // The selected beads that are on show.
   chosen: Bead[]
+  // They are ticked, not just the one that a press or an arrow key went to.
+  ticking: boolean
   controller: ListboxController<string, true>
+  onFold: (status: string, folded: boolean) => void
   onSelectAll: () => void
 }): React.JSX.Element {
   const select = useWorkspace((s) => s.select)
+  const openBead = useWorkspace((s) => s.openBead)
   const list = useRef<HTMLDivElement>(null)
   const inView = useRef<Element>(undefined)
   const sort = useSorting((s) => s.beads)
@@ -129,26 +142,47 @@ export function List({
   // one starts when the selection is changed for it, as the boxes do.
   const anchor = useRef<string>(undefined)
   const extendTo = (id: string): void => {
-    const all = columns.flatMap(({ beads }) => beads.map((bead) => bead.id))
+    const all = columns
+      .filter(({ status }) => !folded.includes(status))
+      .flatMap(({ beads }) => beads.map((bead) => bead.id))
     // One by itself may have been opened from elsewhere, so it counts before the last one pressed.
     const starts = ids.length === 1 ? ids : ids.length > 1 ? [anchor.current, ids[0]] : []
     const start = starts.find((one) => one && all.includes(one))
     const ends = [all.indexOf(start || id), all.indexOf(id)]
     anchor.current = start || id
-    select(all.slice(Math.min(...ends), Math.max(...ends) + 1))
+    select(all.slice(Math.min(...ends), Math.max(...ends) + 1), true)
   }
+  const pickOnly = (id: string): void => {
+    anchor.current = id
+    select([id])
+  }
+  const tick = (id: string, onBox = false): void => {
+    anchor.current = id
+    // With the ticked ones that a filter or a folded group hides, which come back with it. One that
+    // left the view since it was ticked would come back as a surprise.
+    const here = new Set(unfiltered.map((bead) => bead.id))
+    const { selected, ticking } = useWorkspace.getState()
+    const others = selected.filter((one) => one !== id && here.has(one))
+    if (ticking) return select(selected.includes(id) ? others : [...others, id], true)
+    // The first one takes along the one selected, unless it was ticked by its own box.
+    select(onBox ? [id] : [...ids.filter((one) => one !== id), id], true)
+  }
+  // When a press last ticked something, or let go of it: a double-click that did opens nothing.
+  const tickedAt = useRef(-Infinity)
   const press = (event: React.MouseEvent, id: string): void => {
     const onBox = (event.target as Element).closest('[data-tick]') !== null
-    if (!event.shiftKey) anchor.current = id
-    if (!event.shiftKey && !onBox) return
-    // The listbox leaves this one alone, the focus too.
+    const ticks = ticking || onBox || event.shiftKey || event.metaKey || event.ctrlKey
+    if (ticks) tickedAt.current = event.timeStamp
+    else if (event.detail === 1) tickedAt.current = -Infinity
+    // The listbox leaves every press alone, the focus too: by touch, it would add to the selection.
     event.preventDefault()
     ;(event.currentTarget as HTMLElement).focus({ preventScroll: true })
     if (event.shiftKey) extendTo(id)
-    else select(ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])
+    else if (ticks) tick(id, onBox)
+    else pickOnly(id)
   }
   const pick = (next: string[], event: Event | undefined): void => {
-    if (!(event instanceof KeyboardEvent)) return select(next)
+    if (!(event instanceof KeyboardEvent)) return
     if (event.key.toLowerCase() === 'a') return onSelectAll()
     // The focus has moved already.
     const row = document.activeElement?.closest<HTMLElement>('[data-bead]')?.dataset.bead
@@ -156,17 +190,14 @@ export function List({
     anchor.current = row
     select(next)
   }
-  const pickOnly = (id: string): void => {
-    anchor.current = id
-    select([id])
-  }
 
   return (
     <Listbox
       ref={list}
       controller={controller}
       multiple
-      activation="automatic"
+      // With some ticked, the arrows only move.
+      activation={ticking ? 'manual' : 'automatic'}
       loop={false}
       aria-label="Beads"
       value={ids}
@@ -175,8 +206,8 @@ export function List({
       onHighlight={(id, { event }) => {
         if (id && event instanceof KeyboardEvent && event.shiftKey) extendTo(id)
       }}
-      // The room for the bar is there without it, or the rows would move between the two presses of a
-      // double-click that leaves one selected.
+      // The room for the bar is there without it, or the rows at the end would move from under the
+      // pointer as it comes and goes.
       className="@container min-h-0 flex-1 scroll-pt-9 scroll-pb-18 overflow-y-auto px-4 pb-18 outline-none"
     >
       {columns
@@ -185,9 +216,16 @@ export function List({
           <Group
             key={column.status}
             column={column}
+            open={!folded.includes(column.status)}
             index={index}
             chosen={chosen}
+            ticking={ticking}
+            onOpenChange={(open) => onFold(column.status, !open)}
             onPress={press}
+            onDoublePress={({ timeStamp }, id) =>
+              timeStamp - tickedAt.current > 1000 && openBead(id)
+            }
+            onTick={tick}
             onPickOnly={pickOnly}
           />
         ))}
@@ -197,134 +235,170 @@ export function List({
 
 function Group({
   column,
+  open,
   index,
   chosen,
+  ticking,
+  onOpenChange,
   onPress,
+  onDoublePress,
+  onTick,
   onPickOnly
 }: {
   column: Column
+  open: boolean
   index: Index
   chosen: Bead[]
+  ticking: boolean
+  onOpenChange: (open: boolean) => void
   onPress: (event: React.MouseEvent, id: string) => void
+  onDoublePress: (event: React.MouseEvent, id: string) => void
+  onTick: (id: string) => void
   onPickOnly: (id: string) => void
 }): React.JSX.Element {
   const openBead = useWorkspace((s) => s.openBead)
-  const several = chosen.length > 1
-  const picked = new Set(several ? chosen : [])
+  const ticked = new Set(ticking ? chosen : [])
   const [count, setCount] = useState(PAGE)
   const hidden = useColumns((s) => s.hidden)
   const { status, beads } = column
+
+  const group = useRef<HTMLDivElement>(null)
+  const setOpen = (next: boolean): void => {
+    const { top } = group.current!.getBoundingClientRect()
+    // Folded from its middle, where its heading stays in view, it would leave the list further down.
+    if (!next && top < group.current!.parentElement!.getBoundingClientRect().top)
+      group.current!.scrollIntoView()
+    onOpenChange(next)
+  }
+
   return (
-    // The margin takes back the room kept for its own heading when a row scrolls into view.
-    <ListboxGroup aria-label={statusLabel(status)} className="mb-3 -scroll-mt-9">
+    <Collapsible
+      ref={group}
+      open={open}
+      onOpenChange={setOpen}
+      render={<ListboxGroup aria-label={statusLabel(status)} />}
+      // The margin takes back the room kept for its own heading when a row scrolls into view.
+      className="mb-3 -scroll-mt-9 data-closed:mb-1"
+    >
       <ColumnsMenu hidden={hidden}>
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 font-medium">
-          <StatusMark status={status} />
-          {statusLabel(status)}
-          <span className="font-normal text-muted tabular-nums">{beads.length}</span>
-        </h2>
-        {HEADINGS.filter(({ column }) => !hidden.includes(column)).map((heading) => (
-          <Heading
-            key={heading.column}
-            {...heading}
-            className={cn(heading.className, roomFor(heading.column, hidden))}
-          />
-        ))}
-      </ColumnsMenu>
-      {beads.slice(0, count).map((bead) => (
-        <BeadMenu
-          key={bead.id}
-          beads={picked.has(bead) ? chosen : [bead]}
-          onOpenChange={(open) => {
-            // The menu is for this bead alone, so the others don't look as if it were for them.
-            if (open && several && !picked.has(bead)) onPickOnly(bead.id)
-          }}
-        >
-          <ListboxItem
-            value={bead.id}
-            label={NOTHING_TO_TYPE}
-            data-bead={bead.id}
-            onClick={(event) => onPress(event, bead.id)}
-            onDoubleClick={({ target, metaKey, ctrlKey, shiftKey }) => {
-              // Two quick presses there, or with a key held, only select.
-              if (metaKey || ctrlKey || shiftKey) return
-              if (!(target as Element).closest('[data-tick]')) openBead(bead.id)
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
-              event.preventDefault()
-              openBead(bead.id)
-            }}
-            className="group/row focus-ring flex h-9 w-full cursor-pointer items-center border-b border-line/60 pr-3 text-left ring-within select-none hover:bg-ink/5 data-selected:bg-accent/12"
+        <h2 className="h-full min-w-0 flex-1 font-medium">
+          <CollapsibleTrigger
+            onKeyDown={ownKeys}
+            className="group/fold focus-ring flex size-full cursor-pointer items-center gap-2 rounded-[6px] ring-within"
           >
-            <span
-              data-tick
+            <ChevronRightIcon
               aria-hidden
-              className="flex h-full w-9 shrink-0 items-center justify-center"
+              className="-mr-0.5 size-3.5 shrink-0 text-muted transition-transform duration-150 group-hover/fold:text-ink group-data-open/fold:rotate-90 motion-reduce:transition-none"
+            />
+            <StatusMark status={status} />
+            {statusLabel(status)}
+            <span className="font-normal text-muted tabular-nums">{beads.length}</span>
+          </CollapsibleTrigger>
+        </h2>
+        {open &&
+          HEADINGS.filter(({ column }) => !hidden.includes(column)).map((heading) => (
+            <Heading
+              key={heading.column}
+              {...heading}
+              className={cn(heading.className, roomFor(heading.column, hidden))}
+            />
+          ))}
+      </ColumnsMenu>
+      <CollapsiblePanel>
+        {beads.slice(0, count).map((bead) => (
+          <BeadMenu
+            key={bead.id}
+            beads={ticked.has(bead) ? chosen : [bead]}
+            onOpenChange={(open) => {
+              // The menu is for this bead alone, so the others don't look as if it were for them.
+              if (open && ticking && !ticked.has(bead)) onPickOnly(bead.id)
+            }}
+          >
+            <ListboxItem
+              value={bead.id}
+              label={NOTHING_TO_TYPE}
+              data-bead={bead.id}
+              aria-checked={ticking ? ticked.has(bead) : undefined}
+              onClick={(event) => onPress(event, bead.id)}
+              onDoubleClick={(event) => onDoublePress(event, bead.id)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return
+                event.preventDefault()
+                if (event.key === 'Enter' && !ticking) openBead(bead.id)
+                else onTick(bead.id)
+              }}
+              className="group/row focus-ring flex h-9 w-full cursor-pointer items-center border-b border-line/60 pr-3 text-left ring-within select-none hover:bg-ink/5 data-selected:bg-accent/12"
             >
               <span
-                className={cn(
-                  'flex size-4 items-center justify-center rounded-[4px] border border-muted text-transparent group-data-selected/row:border-accent group-data-selected/row:bg-accent group-data-selected/row:text-on-accent',
-                  !several &&
-                    'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-data-selected/row:opacity-100'
-                )}
+                data-tick
+                aria-hidden
+                className="flex h-full w-9 shrink-0 items-center justify-center"
               >
-                <CheckIcon className="size-3" strokeWidth={3} />
+                <span
+                  className={cn(
+                    'flex size-4 items-center justify-center rounded-[4px] border border-muted text-transparent',
+                    ticking
+                      ? 'group-data-selected/row:border-accent group-data-selected/row:bg-accent group-data-selected/row:text-on-accent'
+                      : 'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-data-selected/row:opacity-100'
+                  )}
+                >
+                  <CheckIcon className="size-3" strokeWidth={3} />
+                </span>
               </span>
-            </span>
-            <span className="flex min-w-0 flex-1 items-center gap-2">
-              <PriorityLevel priority={bead.priority} />
-              <ShortId id={bead.id} className="w-20 shrink-0 truncate text-muted" />
-              <span className="min-w-0 truncate">{bead.title}</span>
-              <Facts
-                bead={bead}
-                blockers={openBlockers(bead, index.byId).length}
-                withAssignee={false}
-              />
-            </span>
-            {!hidden.includes('author') && (
-              <span title={bead.created_by} className={cn(PERSON, roomFor('author', hidden))}>
-                {bead.created_by}
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <PriorityLevel priority={bead.priority} />
+                <ShortId id={bead.id} className="w-20 shrink-0 truncate text-muted" />
+                <span className="min-w-0 truncate">{bead.title}</span>
+                <Facts
+                  bead={bead}
+                  blockers={openBlockers(bead, index.byId).length}
+                  withAssignee={false}
+                />
               </span>
-            )}
-            {!hidden.includes('assignee') && (
-              <span
-                title={bead.assignee}
-                className={cn(PERSON, roomFor('assignee', hidden), bead.assignee && 'text-ink')}
-              >
-                {bead.assignee}
-              </span>
-            )}
-            {!hidden.includes('created') && (
-              <span
-                title={dateLabel(bead.created_at)}
-                className={cn(DATE, roomFor('created', hidden))}
-              >
-                {agoLabel(bead.created_at)}
-              </span>
-            )}
-            {!hidden.includes('updated') && (
-              <span
-                title={dateLabel(bead.updated_at)}
-                className={cn(DATE, roomFor('updated', hidden))}
-              >
-                {agoLabel(bead.updated_at)}
-              </span>
-            )}
-          </ListboxItem>
-        </BeadMenu>
-      ))}
-      {beads.length > count && (
-        <button
-          type="button"
-          onKeyDown={ownKeys}
-          onClick={() => setCount(count + PAGE)}
-          className="focus-ring h-9 w-full cursor-pointer text-muted hover:text-ink"
-        >
-          Show {Math.min(PAGE, beads.length - count)} more
-        </button>
-      )}
-    </ListboxGroup>
+              {!hidden.includes('author') && (
+                <span title={bead.created_by} className={cn(PERSON, roomFor('author', hidden))}>
+                  {bead.created_by}
+                </span>
+              )}
+              {!hidden.includes('assignee') && (
+                <span
+                  title={bead.assignee}
+                  className={cn(PERSON, roomFor('assignee', hidden), bead.assignee && 'text-ink')}
+                >
+                  {bead.assignee}
+                </span>
+              )}
+              {!hidden.includes('created') && (
+                <span
+                  title={dateLabel(bead.created_at)}
+                  className={cn(DATE, roomFor('created', hidden))}
+                >
+                  {agoLabel(bead.created_at)}
+                </span>
+              )}
+              {!hidden.includes('updated') && (
+                <span
+                  title={dateLabel(bead.updated_at)}
+                  className={cn(DATE, roomFor('updated', hidden))}
+                >
+                  {agoLabel(bead.updated_at)}
+                </span>
+              )}
+            </ListboxItem>
+          </BeadMenu>
+        ))}
+        {beads.length > count && (
+          <button
+            type="button"
+            onKeyDown={ownKeys}
+            onClick={() => setCount(count + PAGE)}
+            className="focus-ring h-9 w-full cursor-pointer text-muted hover:text-ink"
+          >
+            Show {Math.min(PAGE, beads.length - count)} more
+          </button>
+        )}
+      </CollapsiblePanel>
+    </Collapsible>
   )
 }
 
@@ -339,16 +413,7 @@ function ColumnsMenu({
   const setShown = useColumns((s) => s.setShown)
   return (
     <Menu>
-      <MenuContextTrigger
-        // With no heading left to have the focus, it has it itself, or no key could open the menu.
-        {...(hidden.length === HEADINGS.length && {
-          tabIndex: 0,
-          role: 'group',
-          'aria-label': 'Columns',
-          onKeyDown: ownKeys
-        })}
-        className="focus-ring sticky top-0 z-10 flex h-9 items-center rounded-[6px] bg-sunken px-3 ring-within"
-      >
+      <MenuContextTrigger className="sticky top-0 z-10 flex h-9 items-center rounded-[6px] bg-sunken pr-3 pl-2">
         {children}
       </MenuContextTrigger>
       <MenuContent className="min-w-44">

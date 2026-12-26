@@ -108,6 +108,29 @@
   -webkit-app-region: no-drag;
 }
 
+/* While words are looked for in the open bead (Find.tsx). */
+@custom-variant finding (&:where([data-finding] *));
+
+/* Cut off with an ellipsis, but whole while finding: what is found there has to show. */
+@utility truncate-in-bead {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  @variant finding {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* What ⌘F found in a bead (Find.tsx), and the one it is at. */
+::highlight(found) {
+  background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+::highlight(found-current) {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
 /* A column as wide as lets a whole number of them fill the container, so none is cut off at its
    edge. For a row with 16px of padding and 16px gaps. */
 @utility column-fit {

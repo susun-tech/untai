@@ -40,6 +40,18 @@ test('an open bead says it is loading until its texts are there', async () => {
   await expect(panel.getByText('Ready for a look.')).toBeVisible()
   await expect(panel.getByText('Loading…')).toHaveCount(0)
 
+  // When the comment was made, to the minute and by this computer's clock.
+  const { created_at } = ledger.get(bead).comments![0]
+  expect(Date.now() - Date.parse(created_at)).toBeLessThan(5 * 60_000)
+  const moment = await t.page.evaluate(
+    (at) =>
+      new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(at)
+      ),
+    created_at
+  )
+  await expect(panel.getByRole('article').getByText(`· ${moment}`)).toBeVisible()
+
   // Reading it again after a change keeps what is there.
   rmSync(go)
   ledger.bd('update', bead, '--priority=0')

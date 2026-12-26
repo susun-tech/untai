@@ -69,7 +69,9 @@ test('a bead is put in an epic, moved and taken out, and an epic can’t go insi
   expect(ledger.get(bare).parent).toBe(billing)
 
   // The link opens the epic. Billing holds the only other one, so it has nowhere to go.
-  await panel().getByRole('button', { name: 'Open Billing' }).click()
+  await panel()
+    .getByRole('button', { name: /^Open \S+ Billing$/ })
+    .click()
   await expect(panel().getByRole('heading', { level: 1 })).toHaveText('Billing')
   await expect(picker).toHaveCount(0)
 })

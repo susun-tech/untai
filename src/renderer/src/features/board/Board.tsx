@@ -54,8 +54,11 @@ export function Board({
     const next = columns[at + by]
     if (!next) return
     move(bead, next.status)
-    // Its card is drawn again in the other column, so the focus has to follow it there.
-    requestAnimationFrame(() => cardOf(bead.id)?.focus())
+    // Its card is drawn again in the other column, so the focus has to follow it there, unless it
+    // has gone to something else meanwhile.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) cardOf(bead.id)?.focus()
+    })
   }
 
   return (

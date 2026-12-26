@@ -12,6 +12,7 @@ import {
 } from '@renderer/components/ui-sdk/combobox'
 import { MenuRadioGroup, MenuRadioItem } from '@renderer/components/ui-sdk/menu'
 import { peopleIn, shared, type Choice } from '@renderer/features/board/model'
+import { cn } from '@renderer/lib/utils'
 import { useMe } from '@renderer/store/identity'
 import { useWorkspace } from '@renderer/store/workspace'
 
@@ -35,10 +36,10 @@ export function AssigneePicker({ bead }: { bead: Bead }): React.JSX.Element {
     <AssigneeChoices
       beads={[bead]}
       aria-label={`Assignee: ${bead.assignee || 'Unassigned'}`}
-      className="focus-ring flex h-7 max-w-56 cursor-default items-center gap-1.5 rounded-[5px] border border-line bg-surface pr-1.5 pl-2 text-[13px] whitespace-nowrap select-none"
+      className="focus-ring flex min-h-7 max-w-56 finding:max-w-full cursor-default items-center gap-1.5 rounded-[5px] border border-line bg-surface pr-1.5 pl-2 text-[13px] whitespace-nowrap select-none"
     >
       <UserIcon className="size-3.5 shrink-0 text-muted" />
-      <span className={bead.assignee ? 'truncate' : 'truncate text-muted'}>
+      <span className={cn('truncate-in-bead text-left', !bead.assignee && 'text-muted')}>
         {bead.assignee || 'Unassigned'}
       </span>
       <ChevronDownIcon className="size-4 shrink-0 text-muted" />
@@ -49,8 +50,11 @@ export function AssigneePicker({ bead }: { bead: Bead }): React.JSX.Element {
 // The rest of the props are the button's.
 export function AssigneeChoices({
   beads: chosen,
+  modal = false,
   ...trigger
-}: { beads: Bead[] } & ComponentProps<typeof ComboboxTrigger>): React.JSX.Element {
+}: { beads: Bead[]; modal?: 'pointer' | false } & ComponentProps<
+  typeof ComboboxTrigger
+>): React.JSX.Element {
   const change = useWorkspace((s) => s.change)
   const me = useMe()
   const people = usePeople()
@@ -69,8 +73,7 @@ export function AssigneeChoices({
     <Combobox
       autoHighlight
       container={document.body}
-      // A press outside it only closes it, and leaves the beads selected.
-      modal={chosen.length > 1 ? 'pointer' : false}
+      modal={modal}
       value={current === undefined ? null : keyOf(current)}
       onValueChange={(key) => key && assign(nameOf(key))}
       itemToLabel={(key) => nameOf(key) || 'Unassigned'}

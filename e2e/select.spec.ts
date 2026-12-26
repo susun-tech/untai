@@ -110,6 +110,7 @@ test('several are selected by box, by modifier and by keyboard', async () => {
   await row(picker).dblclick({ modifiers: ['ControlOrMeta'] })
   await expect(chosen()).toHaveText([/Schedule model/])
   await expect(panel()).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   await row(model).click()
   await expect(chosen()).toHaveCount(1)
@@ -138,6 +139,150 @@ test('several are selected by box, by modifier and by keyboard', async () => {
   await page.getByRole('button', { name: 'Board', exact: true }).click()
   await page.getByRole('button', { name: 'List', exact: true }).click()
   await expect(chosen()).toHaveCount(0)
+})
+
+test('a click only highlights until something is ticked, and ticks from then on', async () => {
+  const { page } = t
+  const box = (id: string): Locator => row(id).locator('[data-tick]')
+  const tick = (id: string): Locator => box(id).locator('svg')
+  const shown = 'rgba(0, 0, 0, 0)'
+  // The highlighted row offers its box, empty.
+  await row(model).click()
+  await expect(chosen()).toHaveText([/Schedule model/])
+  await expect(bar()).toHaveCount(0)
+  await expect(tick(model)).toHaveCSS('color', shown)
+  await row(picker).click()
+  await expect(chosen()).toHaveText([/Schedule picker/])
+
+  // Its box ticks it, rather than letting go of it.
+  await box(picker).click()
+  await expect(bar()).toContainText('1 selected')
+  await expect(tick(picker)).not.toHaveCSS('color', shown)
+  await row(webhook).click()
+  await row(totals).click()
+  await expect(bar()).toContainText('3 selected')
+  await row(webhook).click()
+  await expect(chosen()).toHaveText([/Schedule picker/, /Totals are wrong/])
+
+  // Two quick presses are two presses, and open nothing.
+  await row(model).dblclick()
+  await expect(bar()).toContainText('2 selected')
+  await expect(panel()).toHaveCount(0)
+
+  // The arrows only move, and Space or Enter ticks.
+  await row(picker).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(row(webhook)).toBeFocused()
+  await expect(bar()).toContainText('2 selected')
+  await page.keyboard.press('Space')
+  await expect(bar()).toContainText('3 selected')
+  await page.keyboard.press('Enter')
+  await expect(bar()).toContainText('2 selected')
+  await expect(panel()).toHaveCount(0)
+
+  // With the last one let go of, a click only highlights again.
+  await row(picker).click()
+  await row(totals).click()
+  await expect(bar()).toHaveCount(0)
+  await expect(chosen()).toHaveCount(0)
+  await row(model).click()
+  await expect(chosen()).toHaveText([/Schedule model/])
+  await expect(bar()).toHaveCount(0)
+
+  // By keyboard, Space ticks the highlighted one, and a screen reader is told.
+  await expect(row(model)).not.toHaveAttribute('aria-checked')
+  await page.keyboard.press('Space')
+  await expect(bar()).toContainText('1 selected')
+  await expect(row(model)).toHaveAttribute('aria-checked', 'true')
+  await expect(row(picker)).toHaveAttribute('aria-checked', 'false')
+
+  // Pressed outside, a popup of the bar closes and does nothing else.
+  await inBar('Assign').click()
+  await expect(page.getByRole('combobox', { name: 'Search people' })).toBeFocused()
+  await row(totals).click({ position: { x: 300, y: 10 }, force: true })
+  await expect(page.getByRole('combobox', { name: 'Search people' })).toHaveCount(0)
+  await expect(chosen()).toHaveText([/Schedule model/])
+  await expect(bar()).toContainText('1 selected')
+
+  // Nor do two quick presses there open anything, however the ticking began.
+  await page.keyboard.press('Escape')
+  await row(model).click()
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect(bar()).toContainText('2 selected')
+  await inBar('Assign').click()
+  await expect(page.getByRole('combobox', { name: 'Search people' })).toBeFocused()
+  const place = (await row(totals).boundingBox())!
+  await page.mouse.dblclick(place.x + 300, place.y + 10)
+  await expect(page.getByRole('combobox', { name: 'Search people' })).toHaveCount(0)
+  await expect(panel()).toHaveCount(0)
+  await expect(bar()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await row(model).click()
+  await page.keyboard.press('Space')
+
+  // Two quick presses on the last one let go of it, and don't open it.
+  await row(model).dblclick()
+  await expect(bar()).toHaveCount(0)
+  await expect(panel()).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(chosen()).toHaveCount(0)
+
+  // A box alone doesn't take along the row that was only highlighted, but a key held down does.
+  await row(model).click()
+  await box(totals).click()
+  await expect(chosen()).toHaveText([/Totals are wrong/])
+  await page.keyboard.press('Escape')
+  await row(model).click()
+  await row(totals).click({ modifiers: ['ControlOrMeta'] })
+  await expect(chosen()).toHaveText([/Schedule model/, /Totals are wrong/])
+  await page.keyboard.press('Escape')
+  await row(model).click({ modifiers: ['ControlOrMeta'] })
+  await expect(bar()).toContainText('1 selected')
+  await page.keyboard.press('Escape')
+
+  // An open panel stays where it is while others are ticked.
+  await row(model).dblclick()
+  await expect(panel(model)).toBeVisible()
+  await box(totals).click()
+  await expect(bar()).toContainText('1 selected')
+  await expect(panel(model)).toBeVisible()
+})
+
+test('a double-click that also closes a menu opens the bead, whatever was ticked before', async () => {
+  const { page } = t
+  await row(model).click({ modifiers: ['ControlOrMeta'] })
+  await page.keyboard.press('Escape')
+  await expect(chosen()).toHaveCount(0)
+  // Longer than any double-click takes.
+  await page.waitForTimeout(1100)
+  await row(picker).click({ button: 'right' })
+  await expect(page.getByRole('menuitem').first()).toBeVisible()
+  const place = (await row(totals).boundingBox())!
+  await page.mouse.dblclick(place.x + 300, place.y + 10)
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  await expect(panel()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel()).toHaveCount(0)
+  await page.keyboard.press('Escape')
+})
+
+test('a tap highlights one at a time too', async () => {
+  const cdp = await t.page.context().newCDPSession(t.page)
+  const tap = async (id: string): Promise<void> => {
+    const { x, y } = (await row(id).boundingBox())!
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: x + 200, y: y + 10 }]
+    })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await tap(model)
+  await expect(chosen()).toHaveText([/Schedule model/])
+  await tap(picker)
+  await expect(chosen()).toHaveText([/Schedule picker/])
+  await expect(bar()).toHaveCount(0)
+  await tap(picker)
+  await expect(chosen()).toHaveText([/Schedule picker/])
 })
 
 test('a range starts where the last press was, however it was made', async () => {
@@ -341,12 +486,12 @@ test('selecting all takes in the beads not drawn yet', async () => {
   await row('ldg-late').click({ modifiers: ['Shift'] })
   await expect(bar()).toContainText('136 selected')
 
-  // At the end of the list, the bar going away doesn't move the rows under the pointer.
-  const place = (await row('ldg-late').boundingBox())!
-  await page.mouse.dblclick(place.x + 200, place.y + 10)
-  await expect(panel('ldg-late')).toBeVisible()
-  await expect(chosen()).toHaveCount(1)
+  // At the end of the list, the bar coming and going doesn't move the rows under the pointer.
+  const place = async (): Promise<number> => (await row('ldg-late').boundingBox())!.y
+  const before = await place()
   await page.keyboard.press('Escape')
+  await expect(bar()).toHaveCount(0)
+  expect(await place()).toBe(before)
 
   await row(model).click()
   await page.keyboard.press('ControlOrMeta+a')

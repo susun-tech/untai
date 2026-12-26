@@ -69,7 +69,9 @@ export async function launch(
   return {
     app,
     page,
+    // Whatever a test left typed may go.
     close: async () => {
+      await answer({ app }, 'Quit Anyway').catch(() => {})
       await app.close()
       rmSync(dir, { recursive: true, force: true })
     }
@@ -86,6 +88,25 @@ export async function chooseFolder({ app, page }: TestApp, folder: string): Prom
   }, folder)
   await page.getByRole('button', { name: 'Open folder…' }).click()
 }
+
+type Globals = typeof globalThis & { asked: string[] }
+
+// Answers what the app asks from now on by pressing `buttons`, one for each question, and then by
+// going back. Notes the questions.
+export const answer = ({ app }: Pick<TestApp, 'app'>, ...buttons: string[]): Promise<void> =>
+  app.evaluate(({ dialog }, labels) => {
+    const globals = globalThis as Globals
+    globals.asked = []
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const options = args.at(-1) as Electron.MessageBoxOptions
+      globals.asked.push([options.message, options.detail].join(' '))
+      const response = options.buttons?.indexOf(labels.shift() ?? '') ?? -1
+      return { response: response < 0 ? (options.cancelId ?? 0) : response, checkboxChecked: false }
+    }) as typeof dialog.showMessageBox
+  }, buttons)
+
+export const asked = ({ app }: TestApp): Promise<string[]> =>
+  app.evaluate(() => (globalThis as Globals).asked)
 
 export const pressInMenu = ({ app }: TestApp, label: string): Promise<void> =>
   app.evaluate(({ Menu }, wanted) => {

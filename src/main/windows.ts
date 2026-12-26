@@ -2,17 +2,9 @@
 // ends in #settings, or #settings/ and the section it opens on.
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
-import {
-  app,
-  BrowserWindow,
-  nativeTheme,
-  shell,
-  type BrowserWindowConstructorOptions,
-  type Event
-} from 'electron'
+import { BrowserWindow, nativeTheme, shell, type BrowserWindowConstructorOptions } from 'electron'
 import icon from '../../resources/icon.png?asset'
 import type { SettingsSection } from '@shared/types'
-import { isSaving, saved } from './bd'
 
 const MAC = process.platform === 'darwin'
 
@@ -61,49 +53,23 @@ export function keepWindowsClosed(): void {
   keptClosed = true
 }
 
+export const getMainWindow = (): BrowserWindow | null => mainWindow
 export const hasMainWindow = (): boolean => mainWindow !== null
 
 export const visibleMainWindow = (): BrowserWindow | null =>
   mainWindow?.isVisible() ? mainWindow : null
 
-// Quits the app in place of closing its last window, if changes are being saved. Quitting waits for
-// them, with the window still there to say so if one fails (index.ts).
-function quitIfSaving(event: Event): void {
-  if (!isSaving()) return
-  event.preventDefault()
-  app.quit()
-}
+let onMainWindow: (window: BrowserWindow) => void = () => {}
 
-let holdingSession = false
-
-// Windows is shutting down and waits for changes being saved. The app then goes by itself.
-export const isHoldingSession = (): boolean => holdingSession
-
-// Windows shutting down, restarting or signing out sends no quit event, and would end the app at
-// once. Told to wait, it names the apps that hold it up, and goes on when they have gone.
-function holdSessionWhileSaving(window: BrowserWindow): void {
-  window.on('query-session-end', (event) => {
-    if (!isSaving()) return
-    event.preventDefault()
-    if (holdingSession) return
-    holdingSession = true
-    void saved().then((worked) => {
-      // Not a quit, nor a 0, which would start installing an update as Windows goes.
-      if (worked && holdingSession) return app.exit(1)
-      holdingSession = false
-    })
-  })
-  // WM_ENDSESSION, which says no if the user called it off.
-  window.hookWindowMessage(0x16, (ends) => {
-    if (ends.every((byte) => byte === 0)) holdingSession = false
-  })
+// Calls back with each main window as it opens.
+export function followMainWindow(listener: (window: BrowserWindow) => void): void {
+  onMainWindow = listener
 }
 
 export function openMainWindow(): void {
   if (mainWindow || keptClosed) return
   mainWindow = open({ width: 1280, height: 820, minWidth: 860, minHeight: 540 })
-  if (!MAC) mainWindow.on('close', quitIfSaving)
-  if (process.platform === 'win32') holdSessionWhileSaving(mainWindow)
+  onMainWindow(mainWindow)
   mainWindow.on('closed', () => {
     mainWindow = null
     // Off macOS the app quits with its last window, which is never to be this one.

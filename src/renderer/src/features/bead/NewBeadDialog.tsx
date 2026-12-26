@@ -11,6 +11,7 @@ import {
 import { CLOSED, type Epic } from '@renderer/features/board/model'
 import { PRIORITIES, TYPES } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
+import { useTyped } from '@renderer/store/unsaved'
 import { useWorkspace } from '@renderer/store/workspace'
 
 const NO_EPIC = 'none'
@@ -50,6 +51,7 @@ function Form({
   const [parent, setParent] = useState(epicId ?? NO_EPIC)
   // The lists render inside the dialog, which makes everything outside itself inert.
   const [content, setContent] = useState<HTMLElement | null>(null)
+  useTyped(title.trim() || description.trim() ? 'a new bead' : null)
 
   const save = (): void => {
     if (!title.trim()) return
