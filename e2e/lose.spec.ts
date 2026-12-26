@@ -113,7 +113,7 @@ test('closed before bd answers, the dialog is free, and gets back what wasn’t 
 
     await write(t, 'The second')
     letGo()
-    await expect(t.page.getByText('What you typed is under New bead.')).toBeVisible()
+    await expect(t.page.getByText('What you typed is under New bead.').first()).toBeVisible()
     await expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue('The second')
     // Both count.
     await t.app.evaluate(({ app }) => app.quit())
@@ -268,7 +268,7 @@ test('leaving a project asks about what is typed, and going back changes nothing
     expect(recent.map(({ path }) => basename(path))).toEqual([basename(ledger.path)])
     // A folder that has no beads is refused before it gets to ask.
     await switchTo(t, bin)
-    await expect(t.page.getByText('Couldn’t open that project')).toBeVisible()
+    await expect(t.page.getByText('Couldn’t open that project').first()).toBeVisible()
     expect(await asked(t)).toHaveLength(2)
 
     // It still hears of what changes here.
