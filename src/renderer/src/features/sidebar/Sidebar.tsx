@@ -141,6 +141,10 @@ function ProjectMenu({ project }: { project: Project }): React.JSX.Element {
     }
   }
 
+  const showAll = async (): Promise<void> => {
+    if (await window.api.projects.mayLeave()) leave()
+  }
+
   return (
     <Menu
       onOpenChange={(shown) => {
@@ -177,7 +181,7 @@ function ProjectMenu({ project }: { project: Project }): React.JSX.Element {
           <FolderOpenIcon />
           Open folder…
         </MenuItem>
-        <MenuItem value="all" onSelect={leave}>
+        <MenuItem value="all" onSelect={() => void showAll()}>
           <LayoutGridIcon />
           All projects
         </MenuItem>

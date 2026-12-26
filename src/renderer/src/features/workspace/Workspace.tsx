@@ -177,6 +177,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     const onKey = (event: KeyboardEvent): void => {
       if (useUpdates.getState().state?.status === 'preparing') return
       if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+        // It would take the place of a bead being written.
+        if (dialog === 'new') return
         event.preventDefault()
         setDialog('palette')
         return

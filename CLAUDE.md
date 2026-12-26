@@ -31,9 +31,11 @@ A change shows at once, then everything is read back. `epoch` in the store drops
 
 ## Text not saved
 
-The page's `store/unsaved.ts` tells the main process what is typed and saved nowhere, as it changes, and `src/main/unsaved.ts` keeps it, since Windows wants its answer at once when it shuts down. A comment or an edit counts by itself, from `drafts` and `edits` in the store; a field that keeps its text to itself says so with `useTyped`. What is on its way to bd doesn't count (`whileSending`), since the app waits for that.
+The page's `store/unsaved.ts` tells the main process what is typed and saved nowhere, as it changes, and `src/main/unsaved.ts` keeps it, since Windows wants its answer at once when it shuts down. A comment or an edit, a title's too, counts by itself, from `drafts` and `edits` in the store; a field that keeps its text to itself says so with `useTyped`. What is on its way to bd (`whileSending`) is told apart, since the app waits for that. What bd doesn't save is still where it was typed, or goes back there (a title, a bead whose dialog was closed), so nothing is lost if a write fails.
 
 A quit, the main window closing and Windows shutting down all go through `leaving.ts`, one at a time however many come: it asks once if text would be lost, waits for what is being saved, and then goes. Go Back, or a change that fails meanwhile, calls all of it off (`stay`). Pressed again while it waits, it offers a way out of a bd that never answers. Update now doesn't ask, since its button has said so (`letTextGo`).
+
+Leaving a project asks there too (`switchProject`), once the next one is known to open and before it is watched: the text goes with the project. So does closing the New bead dialog with something in it (`mayDropBead`).
 
 ## Windows
 

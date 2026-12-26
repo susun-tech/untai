@@ -58,7 +58,9 @@ const STOPPED = {
 async function seeHistory(project: Project): Promise<void> {
   if (useWorkspace.getState().project?.path !== project.path) {
     try {
-      useWorkspace.getState().open(await window.api.projects.open(project.path))
+      const opened = await window.api.projects.open(project.path)
+      if (!opened) return
+      useWorkspace.getState().open(opened)
     } catch (error) {
       toast.error('Couldn’t open that project', {
         description: error instanceof Error ? error.message : String(error)

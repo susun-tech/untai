@@ -18,9 +18,12 @@ import type {
 export interface Api {
   projects: {
     list: () => Promise<Project[]>
-    // Asks for a folder. Null when the user cancels.
+    // Asks for a folder. Null when the user cancels, or would rather stay in the open project, whose
+    // unsaved text goes with it.
     choose: () => Promise<Project | null>
-    open: (path: string) => Promise<Project>
+    open: (path: string) => Promise<Project | null>
+    // For leaving it without opening another: whether the user is fine with that.
+    mayLeave: () => Promise<boolean>
     // Takes it off the list; the project itself isn't touched.
     forget: (path: string) => Promise<void>
     // The name bd writes as from this computer.
@@ -61,8 +64,10 @@ export interface Api {
     onChanged: (listener: (state: UpdateState) => void) => () => void
   }
   // What is typed in the main window and saved nowhere, whenever that changes, worded to follow "You
-  // haven’t saved". The app asks before it loses any.
-  setUnsaved: (texts: string[]) => Promise<void>
+  // haven’t saved", and what is on its way to bd. The app asks before it loses any.
+  setUnsaved: (texts: string[], sending: string[]) => Promise<void>
+  // Asks whether a new bead that isn't created may go.
+  mayDropBead: () => Promise<boolean>
   // Calls back when something else, like an agent in a terminal, writes to the open project.
   onChanged: (listener: (project: string) => void) => () => void
 }
