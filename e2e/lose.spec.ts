@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { expect, test, type Locator } from '@playwright/test'
 import type { Api } from '@shared/api'
 import type { Bead } from '@shared/types'
@@ -393,5 +394,28 @@ test('a quit waits for the answer about a bead, and asks nothing more once it ma
     const gone = t.app.waitForEvent('close')
     await t.app.evaluate(() => (globalThis as unknown as { press: () => void }).press())
     await gone
+  })
+})
+
+test('a quit just after a save fails waits for the page to say what came back', async () => {
+  const bd = brokenBd('gap', 'update')
+  await inProject(bd, async (t) => {
+    await card(t).dblclick()
+    await panel(t).getByRole('button', { name: 'Edit title' }).click()
+    await panel(t).getByRole('textbox', { name: 'Title' }).fill('Model of schedules')
+    await t.page.keyboard.press('Enter')
+    await expect(panel(t).getByRole('button', { name: 'Edit title' })).toBeDisabled()
+    // The page is too busy to hear that bd has failed.
+    await t.page.evaluate(() => {
+      setTimeout(() => {
+        const until = Date.now() + 3000
+        while (Date.now() < until);
+      })
+    })
+    bd.letGo()
+    await pause(1500)
+    await t.app.evaluate(({ app }) => app.quit())
+    await expect.poll(async () => (await asked(t))[0]).toContain(`the title of ${bead}`)
+    await expect(panel(t).getByRole('textbox', { name: 'Title' })).toHaveValue('Model of schedules')
   })
 })
