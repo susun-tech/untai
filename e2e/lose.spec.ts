@@ -1,7 +1,7 @@
 // What is typed outlives a bd that fails, and isn't dropped without asking.
 import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import type { Api } from '@shared/api'
 import type { Bead } from '@shared/types'
@@ -261,11 +261,11 @@ test('leaving a project asks about what is typed, and going back changes nothing
     await showAll(t)
     await expect.poll(() => asked(t)).toEqual([LEAVE(), LEAVE()])
     await expect(comment).toHaveValue('Half a thought')
-    // One that wasn't opened isn't among the recent ones.
+    // One that wasn't opened isn't among the recent ones. Windows can write the folder above it two ways.
     const recent = await t.page.evaluate(() =>
       (window as unknown as { api: Api }).api.projects.list()
     )
-    expect(recent.map(({ path }) => path)).toEqual([ledger.path])
+    expect(recent.map(({ path }) => basename(path))).toEqual([basename(ledger.path)])
     // A folder that has no beads is refused before it gets to ask.
     await switchTo(t, bin)
     await expect(t.page.getByText('Couldn’t open that project')).toBeVisible()
