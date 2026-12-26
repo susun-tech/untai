@@ -339,7 +339,7 @@ function Group({
                     'flex size-4 items-center justify-center rounded-[4px] border border-muted text-transparent',
                     ticking
                       ? 'group-data-selected/row:border-accent group-data-selected/row:bg-accent group-data-selected/row:text-on-accent'
-                      : 'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-data-selected/row:opacity-100'
+                      : 'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100'
                   )}
                 >
                   <CheckIcon className="size-3" strokeWidth={3} />

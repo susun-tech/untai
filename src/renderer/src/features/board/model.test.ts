@@ -2,10 +2,12 @@ import type { Bead } from '@shared/types'
 import { describe, expect, it } from 'vitest'
 import {
   beadsIn,
+  blockedBy,
   NO_FILTERS,
   branchesOf,
   choicesOf,
   columnsOf,
+  dependsOn,
   indexBeads,
   matches,
   isDueSoon,
@@ -233,6 +235,21 @@ it('openBlockers ignores closed blockers and parents', () => {
     dependencies: [dep('done', 'blocks'), dep('todo', 'blocks'), dep('parent', 'parent-child')]
   })
   expect(ids(openBlockers(x, indexBeads(all).byId))).toEqual(['todo'])
+  expect(ids(dependsOn(x, indexBeads(all).byId))).toEqual(['todo', 'done'])
+})
+
+it('blockedBy lists what waits on a bead, closed ones last, and not what is inside it', () => {
+  const on = (type: string): Partial<Bead> => ({
+    dependencies: [{ issue_id: '', depends_on_id: 'x', type }]
+  })
+  const all = [
+    bead('x'),
+    bead('done', { status: 'closed', ...on('blocks') }),
+    bead('todo', on('blocks')),
+    bead('child', on('parent-child')),
+    bead('other')
+  ]
+  expect(ids(blockedBy('x', all))).toEqual(['todo', 'done'])
 })
 
 it('matches wants every word, in any field', () => {

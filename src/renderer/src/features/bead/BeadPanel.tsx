@@ -12,7 +12,15 @@ import {
   SelectValue
 } from '@renderer/components/ui-sdk/select'
 import { ShortId } from '@renderer/features/board/Card'
-import { choicesOf, descendants, openBlockers, type Index } from '@renderer/features/board/model'
+import {
+  blockedBy,
+  choicesOf,
+  CLOSED,
+  dependsOn,
+  descendants,
+  openBlockers,
+  type Index
+} from '@renderer/features/board/model'
 import { EpicProgress } from '@renderer/features/epics/EpicProgress'
 import {
   PRIORITIES,
@@ -119,6 +127,7 @@ export function BeadPanel({
     () => (bead.issue_type === 'epic' ? descendants(bead.id, index.children) : []),
     [bead, index]
   )
+  const blocked = useMemo(() => blockedBy(bead.id, index.byId.values()), [bead.id, index])
   const parent = bead.parent ? index.byId.get(bead.parent) : undefined
 
   return (
@@ -175,11 +184,20 @@ export function BeadPanel({
         <div className={cn(expanded && 'mx-auto max-w-[760px] pt-4')}>
           <div className="mb-1.5 flex min-h-6 items-center gap-0.5 empty:hidden">
             {parent && (
-              <BeadLink
-                bead={parent}
-                className="-ml-1.5 min-w-0 text-[12px] text-muted"
-                onOpen={openBead}
-              />
+              <>
+                <span className="mr-1 shrink-0 text-[12px] text-muted">Parent</span>
+                {/* Any bead can have others inside it. */}
+                {parent.issue_type === 'epic' && (
+                  <span className="shrink-0 rounded-[4px] bg-accent/12 px-1.5 text-[11px] leading-[18px] font-medium text-accent">
+                    Epic
+                  </span>
+                )}
+                <BeadLink
+                  bead={parent}
+                  className="min-w-0 text-[12px] text-muted"
+                  onOpen={openBead}
+                />
+              </>
             )}
             <EpicPicker bead={bead} index={index} />
           </div>
@@ -258,8 +276,14 @@ export function BeadPanel({
               {error}
             </p>
           )}
-          <Links title="Waiting on" beads={openBlockers(bead, index.byId)} onOpen={openBead} />
-          <Links title="Inside" beads={index.children.get(bead.id) ?? []} onOpen={openBead} />
+          {/* A closed one no longer waits for anything. */}
+          {bead.status === CLOSED ? (
+            <Links title="Depends on" beads={dependsOn(bead, index.byId)} onOpen={openBead} />
+          ) : (
+            <Links title="Waiting on" beads={openBlockers(bead, index.byId)} onOpen={openBead} />
+          )}
+          <Links title="Blocks" beads={blocked} onOpen={openBead} />
+          <Links title="Children" beads={index.children.get(bead.id) ?? []} onOpen={openBead} />
           {!detail && !error && <Loading comments={bead.comment_count ?? 0} />}
           {detail && (
             <>
@@ -378,7 +402,12 @@ function Links({
     <section className="mt-6">
       <h2 className="mb-1 font-medium">{title}</h2>
       {beads.map((bead) => (
-        <BeadLink key={bead.id} bead={bead} className="-ml-1.5 w-full" onOpen={onOpen} />
+        <BeadLink
+          key={bead.id}
+          bead={bead}
+          className={cn('-ml-1.5 w-full', bead.status === CLOSED && 'text-muted')}
+          onOpen={onOpen}
+        />
       ))}
     </section>
   )
