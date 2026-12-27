@@ -48,6 +48,24 @@ test('epics sort by completion, and stay that way', async () => {
   await expect(rows).toHaveText([/Started/, /Half/, /Finished/, /Empty/])
 })
 
+test('epics sort by how many beads they have, the most first', async () => {
+  const { page } = t
+  const main = page.getByRole('main')
+  const rows = main.locator('tbody tr')
+  const beads = main.getByRole('columnheader', { name: 'Beads' })
+  await page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('button', { name: /^All epics/ })
+    .click()
+
+  await beads.getByRole('button').click()
+  await expect(rows).toHaveText([/Started.*1 of 3/, /Half.*1 of 2/, /Finished.*1 of 1/, /Empty/])
+  await expect(beads).toHaveAttribute('aria-sort', 'descending')
+  await beads.getByRole('button').click()
+  await expect(rows).toHaveText([/Empty/, /Finished/, /Half/, /Started/])
+  await expect(beads).toHaveAttribute('aria-sort', 'ascending')
+})
+
 test('an epic opens beside the list, and its beads on a page of their own', async () => {
   const { page } = t
   const main = page.getByRole('main')

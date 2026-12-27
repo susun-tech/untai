@@ -32,7 +32,7 @@ export interface Index {
   loose: Bead[]
 }
 
-export const EPIC_SORTS = ['title', 'priority', 'status', 'completion'] as const
+export const EPIC_SORTS = ['title', 'priority', 'status', 'completion', 'beads'] as const
 
 export interface EpicSort {
   by: (typeof EPIC_SORTS)[number]
@@ -47,7 +47,8 @@ const EPIC_ORDER: Record<EpicSort['by'], (a: Epic, b: Epic) => number> = {
   title: (a, b) => a.bead.title.localeCompare(b.bead.title),
   priority: (a, b) => a.bead.priority - b.bead.priority,
   status: (a, b) => statusRank(a.bead.status) - statusRank(b.bead.status),
-  completion: (a, b) => a.done / a.total - b.done / b.total
+  completion: (a, b) => a.done / a.total - b.done / b.total,
+  beads: (a, b) => a.total - b.total
 }
 
 const statusRank = (status: string): number => {
