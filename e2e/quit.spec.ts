@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { Ledger, answer, asked, chooseFolder, launch, type TestApp } from './app'
+import { Ledger, answer, asked, chooseFolder, launch, type TestApp, showTab } from './app'
 import { standIn } from './standIn'
 
 const LOSES = 'Quitting loses what you typed.'
@@ -325,12 +325,14 @@ test.describe('with something typed and not saved', () => {
 
       // Neither spaces nor a text open and as it was are anything to lose.
       await comment.fill('  ')
+      await showTab(t.page, 'Overview')
       await t.page.getByRole('button', { name: 'Edit description' }).click()
       const description = t.page.getByRole('textbox', { name: 'Description' })
       await expect(description).toHaveValue('Every plan needs one.')
       await expect.poll(() => maySignOut(t)).toBe('answered 1')
 
       await description.fill('Every plan needs two.')
+      await showTab(t.page, 'Comments')
       await comment.fill('Half a thought')
       await t.page.getByRole('button', { name: 'Edit title' }).click()
       await t.page.getByRole('textbox', { name: 'Title' }).fill('Schedule models')
@@ -452,6 +454,7 @@ test.describe('with something typed and not saved', () => {
         await comment.fill('A whole thought')
         await t.page.getByRole('button', { name: 'Comment', exact: true }).click()
         await expect(t.page.getByRole('button', { name: 'Adding…' })).toBeVisible()
+        await showTab(t.page, 'Overview')
         await t.page.getByRole('button', { name: 'Edit description' }).click()
         await t.page.getByRole('textbox', { name: 'Description' }).fill('Every plan needs two.')
         await holdQuestion(t)
@@ -465,6 +468,7 @@ test.describe('with something typed and not saved', () => {
         await answer(t)
         await quit(t)
         await expect.poll(async () => (await asked(t))[0]).toContain(`a comment on ${bead} and`)
+        await showTab(t.page, 'Comments')
         await expect(comment).toHaveValue('A whole thought')
       },
       { UNTAI_BD: bd }
@@ -499,6 +503,7 @@ async function withBead(
   try {
     await chooseFolder(t, ledger.path)
     await t.page.locator(`[data-bead="${bead}"]`).dblclick()
+    await showTab(t.page, 'Comments')
     const comment = t.page.getByRole('textbox', { name: 'Add a comment' })
     await expect(comment).toBeVisible()
     await run(t, comment)

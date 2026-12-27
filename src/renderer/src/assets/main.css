@@ -207,6 +207,11 @@
     font-family: var(--font-mono);
     font-size: 12px;
   }
+  .prose-bead blockquote {
+    border-left: 2px solid var(--line);
+    padding-left: 0.75rem;
+    color: var(--muted);
+  }
   .prose-bead pre {
     overflow-x: auto;
     border-radius: 5px;

@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { Ledger, chooseFolder, launch, type TestApp } from './app'
+import { Ledger, chooseFolder, launch, type TestApp, showTab } from './app'
 
 let t: TestApp
 let ledger: Ledger
@@ -80,6 +80,7 @@ test('text that starts with a hyphen survives a new bead and a comment', async (
   await made.dblclick()
   const panel = t.page.getByRole('complementary')
   await expect(panel.getByRole('listitem')).toHaveCount(2)
+  await showTab(t.page, 'Comments')
   await panel.getByLabel('Add a comment').fill('--seen it too')
   await panel.getByRole('button', { name: 'Comment' }).click()
   await expect(panel.getByRole('article')).toContainText('seen it too')
@@ -102,11 +103,13 @@ test('the palette finds a bead and opens it', async () => {
 
 test('a click on empty space closes the open bead, and keeps a comment being written', async () => {
   const panel = t.page.getByRole('complementary')
+  await showTab(t.page, 'Comments')
   await panel.getByLabel('Add a comment').fill('half a thought')
   const empty = (await column('In progress').boundingBox())!
   await t.page.mouse.click(empty.x + 60, empty.y + 500)
   await expect(panel).toHaveCount(0)
   await card(webhook).dblclick()
+  // It opens on the comments, since one is being written.
   await expect(panel.getByLabel('Add a comment')).toHaveValue('half a thought')
   // Another card opens in its place.
   await card(model).click()

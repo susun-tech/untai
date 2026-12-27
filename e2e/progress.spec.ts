@@ -114,9 +114,10 @@ test('it says how far along each person and label is, and follows a change', asy
   await chooseFolder(t, ledger.path)
   await openEpic('Shop')
   await expect(panel.getByRole('button', { name: 'Progress' })).toBeVisible()
-  await expect(panel.getByRole('tab')).toHaveCount(0)
+  const by = panel.getByRole('tablist', { name: 'Progress by' })
+  await expect(by).toHaveCount(0)
   await panel.getByRole('button', { name: 'Progress' }).click()
-  await expect(panel.getByRole('tab')).toHaveCount(2)
+  await expect(by.getByRole('tab')).toHaveCount(2)
 })
 
 test('an epic with nothing in it has no chart', async () => {

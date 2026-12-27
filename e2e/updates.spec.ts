@@ -10,7 +10,8 @@ import {
   launch,
   openSettings,
   pressInMenu,
-  type TestApp
+  type TestApp,
+  showTab
 } from './app'
 import { standIn } from './standIn'
 
@@ -317,6 +318,7 @@ test('in a project it is a pill, which downloads, says how far, and warns about 
 
   await makeReady(t)
   await page.locator(`[data-bead="${bead}"]`).dblclick()
+  await showTab(page, 'Comments')
   await page.getByRole('textbox', { name: 'Add a comment' }).fill('Half written')
   await pill(t, 'Update ready').click()
   const ready = page.getByRole('dialog', { name: 'Untai 9.9.9 is ready to install' })
@@ -574,6 +576,7 @@ test('going back once an update was refused leaves a later quit only a quit', as
   const other = ledger.add('Refused with text')
   const card = t.page.locator(`[data-bead="${other}"]`)
   await card.dblclick()
+  await showTab(t.page, 'Comments')
   const comment = t.page.getByRole('textbox', { name: 'Add a comment' })
   await comment.fill('Half written')
   await card.focus()

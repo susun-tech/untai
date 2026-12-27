@@ -60,8 +60,21 @@ function follow(window: BrowserWindow): void {
   })
 }
 
+// How long the page gets to say what became of a change that bd has answered.
+const HEARING = 5000
+
+// bd has finished, but until the page says so, a text that wasn't saved is counted nowhere.
+async function hearFromPage(): Promise<void> {
+  const until = Date.now() + HEARING
+  while (textsOnTheirWay().length > 0 && !isSaving() && Date.now() < until) await pause(20)
+  // A page that doesn't answer can't hold up the app for ever.
+  if (!isSaving()) setUnsaved(unsavedTexts())
+}
+
+const mayLoseText = (): boolean => wouldLoseText() || isSaving() || textsOnTheirWay().length > 0
+
 function holdsOn(way: Way): boolean {
-  if (!wouldLoseText() && !isSaving()) return false
+  if (!mayLoseText()) return false
   if (!leaving) {
     void leave((leaving = { ways: new Set([way]), over: new AbortController() }))
     return true
@@ -85,8 +98,8 @@ async function leave(mine: Leaving): Promise<void> {
   // Windows gets its answer first.
   await new Promise(setImmediate)
   // Until a change fails, or it is all called off.
-  while (leaving === mine && worked && mine.ways.size > 0 && (wouldLoseText() || isSaving()))
-    await (wouldLoseText() ? ask(mine) : wait())
+  while (leaving === mine && worked && mine.ways.size > 0 && mayLoseText())
+    await (wouldLoseText() ? ask(mine) : isSaving() ? wait() : hearFromPage())
   if (leaving !== mine) return
   await before
   if (!worked && hasMainWindow()) return stay()
