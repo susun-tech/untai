@@ -48,7 +48,6 @@ async function openEpic(title: string): Promise<Locator> {
     .getByRole('button', { name: /^All epics/ })
     .click()
   await page.getByRole('main').locator('tbody').getByRole('button', { name: title }).click()
-  await page.getByRole('button', { name: 'About this epic' }).click()
   return page.getByRole('complementary')
 }
 

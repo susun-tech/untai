@@ -461,7 +461,7 @@ test('comments are in a tab of their own, and finding looks in both', async () =
   await expect(panel().getByRole('article').last()).toContainText('The last word.', {
     timeout: 20_000
   })
-  await expect(panel().getByText('The last word.')).toBeInViewport()
+  await expect(panel().getByRole('article').getByText('The last word.')).toBeInViewport()
   await expect(box).toHaveValue('')
 })
 

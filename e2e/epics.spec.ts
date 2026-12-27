@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { Ledger, chooseFolder, launch, type TestApp } from './app'
 
 let t: TestApp
@@ -46,14 +46,48 @@ test('epics sort by completion, and stay that way', async () => {
   await chooseFolder(t, ledger.path)
   await nav.getByRole('button', { name: /^All epics/ }).click()
   await expect(rows).toHaveText([/Started/, /Half/, /Finished/, /Empty/])
+})
 
-  // Opening an epic drops the filter that found it.
+test('an epic opens beside the list, and its beads on a page of their own', async () => {
+  const { page } = t
+  const main = page.getByRole('main')
+  const panel = page.getByRole('complementary')
+  const rows = main.locator('tbody tr')
+  const row = (title: string): Locator => rows.getByRole('button', { name: title })
+  await page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('button', { name: /^All epics/ })
+    .click()
+  await page.getByRole('searchbox').fill('a')
+  await expect(rows).toHaveCount(2)
+  await row('Started').click()
+  await expect(panel.getByRole('heading', { name: 'Started', exact: true })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Children' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'All epics' })).toBeVisible()
+  await expect(row('Started')).toHaveAttribute('aria-current', 'true')
+
+  // Another takes its place, and the list stays as it was.
+  await page.getByRole('searchbox').fill('')
+  await row('Half').focus()
+  await page.keyboard.press('Enter')
+  await expect(panel.getByRole('heading', { name: 'Half', exact: true })).toBeVisible()
+  await expect(row('Started')).not.toHaveAttribute('aria-current')
+  await expect(rows).toHaveCount(4)
+  await row('Empty').click()
+  await expect(panel.getByRole('heading', { name: 'Empty', exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Show only these' })).toHaveCount(0)
+
+  // The filter that found the epic would hide what is inside it.
   await page.getByRole('searchbox').fill('half')
-  await expect(rows).toHaveCount(1)
-  await rows.getByRole('button', { name: 'Half' }).click()
+  await row('Half').click()
+  await panel.getByRole('button', { name: 'Show only these' }).click()
   await expect(main.getByRole('heading', { name: 'Half', exact: true })).toBeVisible()
   await expect(main.getByText('1 of 2 closed')).toBeVisible()
   await expect(page.getByRole('searchbox')).toHaveValue('')
+  await expect(panel.getByRole('heading', { name: 'Half', exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Show only these' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
 })
 
 test('beads with no epic have a row of their own, always last', async () => {
