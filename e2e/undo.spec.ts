@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import type { Bead } from '@shared/types'
-import { Ledger, chooseFolder, launch, type TestApp } from './app'
+import { Ledger, chooseFolder, launch, type TestApp, showTab } from './app'
 import { standIn } from './standIn'
 
 let t: TestApp
@@ -58,6 +58,7 @@ test('each change says what it did, and its notice or the keyboard takes it back
   await saved(model, { status: 'in_progress', priority: 0 })
 
   // In a text field it takes back the typing instead.
+  await showTab(page, 'Comments')
   const comment = panel.getByLabel('Add a comment')
   await comment.pressSequentially('hi')
   await page.keyboard.press('ControlOrMeta+z')

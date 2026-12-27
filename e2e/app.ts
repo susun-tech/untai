@@ -119,3 +119,11 @@ export async function openSettings(t: TestApp): Promise<Page> {
   await pressInMenu(t, 'Settings…')
   return opened
 }
+
+// The open bead's texts and its comments are in two tabs.
+export const showTab = (page: Page, name: 'Overview' | 'Comments'): Promise<void> =>
+  page
+    .getByRole('complementary')
+    .getByRole('tablist', { name: 'Bead' })
+    .getByRole('tab', { name: new RegExp(`^${name}`) })
+    .click()

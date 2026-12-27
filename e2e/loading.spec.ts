@@ -34,11 +34,13 @@ test('an open bead says it is loading until its texts are there', async () => {
   const panel = t.page.getByRole('complementary', { name: bead })
   await t.page.locator(`[data-bead="${bead}"]`).dblclick()
   await expect(panel.getByText('Loading…')).toBeAttached()
-  await expect(panel.getByRole('heading', { name: 'Comments' })).toHaveCount(0)
   writeFileSync(go, '')
   await expect(panel.getByText('Every plan needs one.')).toBeVisible({ timeout: 30_000 })
-  await expect(panel.getByText('Ready for a look.')).toBeVisible()
   await expect(panel.getByText('Loading…')).toHaveCount(0)
+  await expect(panel.getByText('Ready for a look.')).toBeHidden()
+  await panel.getByRole('tab', { name: 'Comments 1' }).click()
+  await expect(panel.getByText('Ready for a look.')).toBeVisible()
+  await expect(panel.getByText('Every plan needs one.')).toBeHidden()
 
   // When the comment was made, to the minute and by this computer's clock.
   const { created_at } = ledger.get(bead).comments![0]
@@ -50,7 +52,7 @@ test('an open bead says it is loading until its texts are there', async () => {
       ),
     created_at
   )
-  await expect(panel.getByRole('article').getByText(`· ${moment}`)).toBeVisible()
+  await expect(panel.getByRole('article').getByText(moment)).toBeVisible()
 
   // Reading it again after a change keeps what is there.
   rmSync(go)
@@ -58,7 +60,7 @@ test('an open bead says it is loading until its texts are there', async () => {
   await expect(panel.getByRole('combobox', { name: 'Priority' })).toContainText('P0', {
     timeout: 30_000
   })
-  await expect(panel.getByText('Every plan needs one.')).toBeVisible()
+  await expect(panel.getByText('Ready for a look.')).toBeVisible()
   await expect(panel.getByText('Loading…')).toHaveCount(0)
   writeFileSync(go, '')
   await t.close()

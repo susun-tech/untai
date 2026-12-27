@@ -6,7 +6,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { expect, test, type Locator } from '@playwright/test'
 import type { Api } from '@shared/api'
 import type { Bead } from '@shared/types'
-import { Ledger, answer, asked, chooseFolder, launch, type TestApp } from './app'
+import { Ledger, answer, asked, chooseFolder, launch, type TestApp, showTab } from './app'
 import { standIn } from './standIn'
 
 const DISCARD = 'Discard this bead? It hasn’t been created. Discarding it loses what you typed.'
@@ -199,6 +199,7 @@ test('a title changed elsewhere while it is edited is only replaced by Enter', a
     await field.fill('Mine')
     ledger.bd('update', id, '--title=Theirs')
     await expect(aside.getByRole('alert')).toContainText('“Theirs”', { timeout: 20_000 })
+    await showTab(t.page, 'Comments')
     await aside.getByRole('textbox', { name: 'Add a comment' }).click()
     await expect(field).toHaveValue('Mine')
     expect(ledger.get(id).title).toBe('Theirs')
@@ -225,6 +226,7 @@ test('a title taken back before bd refuses it doesn’t return', async () => {
     await expect(edit).toBeEnabled()
     await expect(panel(t).getByRole('textbox', { name: 'Title' })).toHaveCount(0)
     // Undoing it fails too, and a quit before that stays. This is saved after it.
+    await showTab(t.page, 'Comments')
     const comment = panel(t).getByRole('textbox', { name: 'Add a comment' })
     await comment.fill('That was a mistake')
     await comment.press('ControlOrMeta+Enter')
@@ -255,6 +257,7 @@ const LEAVE = (): string =>
 test('leaving a project asks about what is typed, and going back changes nothing', async () => {
   await inProject({ env: {} }, async (t) => {
     await card(t).dblclick()
+    await showTab(t.page, 'Comments')
     const comment = panel(t).getByRole('textbox', { name: 'Add a comment' })
     await comment.fill('Half a thought')
     await switchTo(t, other.path)
@@ -292,6 +295,7 @@ test('what was left behind on its way isn’t asked about again', async () => {
   mend()
   await inProject(bd, async (t) => {
     await card(t).dblclick()
+    await showTab(t.page, 'Comments')
     const comment = panel(t).getByRole('textbox', { name: 'Add a comment' })
     await comment.fill('Left behind')
     await comment.press('ControlOrMeta+Enter')
@@ -320,6 +324,7 @@ test('a comment saved late doesn’t clear one being written in a copy of the pr
   try {
     await inProject(bd, async (t) => {
       await card(t).dblclick()
+      await showTab(t.page, 'Comments')
       const comment = panel(t).getByRole('textbox', { name: 'Add a comment' })
       await comment.fill('In the first')
       await comment.press('ControlOrMeta+Enter')
@@ -330,6 +335,7 @@ test('a comment saved late doesn’t clear one being written in a copy of the pr
         timeout: 20_000
       })
       await card(t).dblclick()
+      await showTab(t.page, 'Comments')
       await comment.fill('In the copy')
       bd.letGo()
       const said = (): string[] | undefined => ledger.get(bead).comments?.map(({ text }) => text)
@@ -349,6 +355,7 @@ test('leaving waits a moment for a comment on its way, then asks', async () => {
   const slow = standIn(bin, 'comment', `if [ "$1" = comments ]; then ${wait}; fi\nexec bd "$@"`)
   await inProject({ env: { UNTAI_BD: slow }, letGo: () => writeFileSync(go, '') }, async (t) => {
     await card(t).dblclick()
+    await showTab(t.page, 'Comments')
     const comment = panel(t).getByRole('textbox', { name: 'Add a comment' })
     await comment.fill('Said in time')
     await comment.press('ControlOrMeta+Enter')

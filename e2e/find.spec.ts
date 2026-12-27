@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { Ledger, chooseFolder, launch, type TestApp } from './app'
+import { Ledger, chooseFolder, launch, type TestApp, showTab } from './app'
 import { standIn } from './standIn'
 
 let t: TestApp
@@ -187,7 +187,11 @@ test('it keeps up with the text, and leaves the place alone when that changes', 
   expect(await scroller.evaluate((one) => one.scrollTop)).toBe(500)
 
   // What is being written isn't looked in, and stays as it is.
+  await page.keyboard.press('Escape')
+  await showTab(page, 'Comments')
   await panel().getByRole('textbox', { name: 'Add a comment' }).fill('wilson')
+  await page.keyboard.press('ControlOrMeta+f')
+  await page.keyboard.type('wilson')
   await expect(count()).toHaveText('1 of 4')
   await panel().getByRole('button', { name: 'Edit description' }).click()
   await expect(count()).toHaveText('1 of 2')
@@ -218,6 +222,8 @@ test('Escape closes what is over the bead first, and the focus goes back to what
   await expect(labels).toHaveCount(0)
   await expect(field()).toHaveValue('wilson')
 
+  await page.keyboard.press('Escape')
+  await showTab(page, 'Comments')
   const comment = panel().getByRole('textbox', { name: 'Add a comment' })
   await comment.fill('Half a sen')
   await page.keyboard.press('ControlOrMeta+f')
@@ -403,4 +409,135 @@ test('a bead that another waits on, or that is inside it, goes by its id and its
   await expect(link(second, 'Print the poster')).toBeVisible()
   await link(second, 'Print the poster').click()
   await expect(panel(second)).toBeVisible()
+})
+
+test('comments are in a tab of their own, and finding looks in both', async () => {
+  const { page } = t
+  const talked = ledger.add('Talked about', `--description=${filler}`)
+  for (let i = 1; i <= 12; i++) ledger.bd('comment', talked, `Remark ${i}.\n\n${filler}`)
+  const quiet = ledger.add('Quiet')
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  const tab = (name: RegExp): Locator => panel().getByRole('tab', { name })
+  const box = panel().getByRole('textbox', { name: 'Add a comment' })
+  const scroller = panel().locator('.overflow-y-auto')
+  const words = panel().getByText('Paragraph 0 of').first()
+
+  await row(quiet).dblclick()
+  await expect(tab(/^Overview/)).toHaveAttribute('aria-selected', 'true')
+  await expect(tab(/^Comments/)).toHaveAccessibleName('Comments')
+  await expect(box).toHaveCount(0)
+  await showTab(page, 'Comments')
+  await expect(panel(quiet).getByText('No comments yet.')).toBeVisible()
+
+  // Another bead opens on its texts again.
+  await row(talked).click()
+  await expect(tab(/^Overview/)).toHaveAttribute('aria-selected', 'true')
+  await expect(words).toBeVisible()
+  await expect(tab(/^Comments/)).toHaveAccessibleName('Comments 12')
+  // The tabs stay in reach a long way down, and the other one starts at its top.
+  await scroller.evaluate((one) => (one.scrollTop = one.scrollHeight))
+  await tab(/^Comments/).click()
+  await expect(panel().getByText('Remark 1.', { exact: true })).toBeInViewport()
+  await expect(box).toBeInViewport()
+  await expect(words).toBeHidden()
+  // By keyboard too.
+  await page.keyboard.press('ArrowLeft')
+  await expect(words).toBeInViewport()
+  await expect(box).toHaveCount(0)
+
+  // What is found in the comments is still in sight once finding stops.
+  await page.keyboard.press('ControlOrMeta+f')
+  await page.keyboard.type('remark 7')
+  await expect(count()).toHaveText('1 of 1')
+  expect(await inSight()).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(tab(/^Comments/)).toHaveAttribute('aria-selected', 'true')
+  await expect(panel().getByText('Remark 7.', { exact: true })).toBeInViewport()
+
+  // One just sent is scrolled to.
+  await scroller.evaluate((one) => (one.scrollTop = 0))
+  await box.fill('The last word.')
+  await box.press('ControlOrMeta+Enter')
+  await expect(panel().getByRole('article').last()).toContainText('The last word.', {
+    timeout: 20_000
+  })
+  await expect(panel().getByText('The last word.')).toBeInViewport()
+  await expect(box).toHaveValue('')
+})
+
+test('finding gives back the place, the tab and what was being written', async () => {
+  const { page } = t
+  const long = ledger.add('Long', `--description=Harbour.\n\n${filler}\n\nLighthouse.`)
+  ledger.bd('comment', long, `First.\n\n${filler}\n\nWindmill.\n\n${filler}`)
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await row(long).dblclick()
+  const tab = (name: RegExp): Locator => panel(long).getByRole('tab', { name })
+  const box = panel(long).getByRole('textbox', { name: 'Add a comment' })
+  const scroller = panel(long).locator('.overflow-y-auto')
+  const find = async (words: string): Promise<void> => {
+    await page.keyboard.press('ControlOrMeta+f')
+    await field().fill(words)
+    await expect(count()).toHaveText('1 of 1')
+  }
+  await expect(panel(long).getByText('Harbour.')).toBeVisible()
+
+  // The focus goes back to a tab, which isn't there while finding.
+  await tab(/^Comments/).click()
+  await page.keyboard.press('ControlOrMeta+f')
+  await expect(field()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(tab(/^Comments/)).toBeFocused()
+
+  // A comment being written stays, wherever the words were.
+  await box.fill('Half a tho')
+  await find('lighthouse')
+  await page.keyboard.press('Escape')
+  await expect(box).toBeFocused()
+  await page.keyboard.type('ught')
+  await expect(box).toHaveValue(/ught/)
+  await box.fill('')
+
+  // So does a description.
+  await showTab(page, 'Overview')
+  await panel(long).getByRole('button', { name: 'Edit description' }).click()
+  await find('windmill')
+  await page.keyboard.press('Escape')
+  const description = panel(long).getByRole('textbox', { name: 'Description' })
+  await expect(description).toBeFocused()
+  await expect(description).toBeInViewport()
+  await panel(long).getByRole('button', { name: 'Cancel' }).click()
+
+  // Read on from what was found, until that is out of sight: still there, and in its place.
+  await find('windmill')
+  await scroller.evaluate(async (one) => {
+    one.scrollTop += one.clientHeight
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+  })
+  const reading = await scroller.evaluate((one) => {
+    const { left, top, width, height } = one.getBoundingClientRect()
+    return document.elementFromPoint(left + width / 2, top + height / 2)!.textContent
+  })
+  expect(reading).toMatch(/^Paragraph \d+ of no interest\.$/)
+  const seen = panel(long).getByRole('article').getByText(reading!, { exact: true }).last()
+  const before = (await seen.boundingBox())!.y
+  await page.keyboard.press('Escape')
+  await expect(tab(/^Comments/)).toHaveAttribute('aria-selected', 'true')
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100)))
+  )
+  expect(Math.abs((await seen.boundingBox())!.y - before)).toBeLessThan(2)
+
+  // Not left behind the tabs, which come back over the top.
+  await find('windmill')
+  await scroller.evaluate(async (one) => {
+    const [at] = CSS.highlights.get('found-current')!
+    const { top } = at.startContainer.parentElement!.getBoundingClientRect()
+    one.scrollTop += top - one.getBoundingClientRect().top + 10
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+  })
+  await page.keyboard.press('Escape')
+  const words = (await panel(long).getByText('Windmill.').boundingBox())!
+  const list = (await panel(long).getByRole('tablist', { name: 'Bead' }).boundingBox())!
+  expect(words.y).toBeGreaterThanOrEqual(list.y + list.height)
+  await page.keyboard.press('Escape')
 })
