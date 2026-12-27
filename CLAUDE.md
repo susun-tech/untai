@@ -39,7 +39,7 @@ Leaving a project asks there too (`switchProject`), once the next one is known t
 
 ## Windows
 
-There is no Windows machine here, so `.github/workflows/windows.yml` runs everything on GitHub's: push the change to the `windows` branch, or start it with `gh workflow run windows.yml --ref <branch>`. It runs the checks and end-to-end tests, takes pictures of the desktop with keys pressed through Windows itself (`.github/windows/look.spec.ts`, the `look` artifact), and builds the installer, installs it, tries it and has it update itself to a newer build (`scripts/update-win.spec.ts`).
+There is no Windows machine here, so `.github/workflows/windows.yml` runs everything on GitHub's: push the change to the `windows` branch, or start it with `gh workflow run windows.yml --ref <branch>`. It runs the checks and end-to-end tests, and builds the installer, installs it, tries it and has it update itself to a newer build (`scripts/update-win.spec.ts`). Started by hand with `-f pictures=true`, it also takes pictures of the desktop with keys pressed through Windows itself (`.github/windows/look.spec.ts`, the `look` artifact); a push doesn't.
 
 - Off macOS the app quits with its main window, so closing that counts as quitting (`leaving.ts`). Windows sends no `before-quit` when it shuts down, only `query-session-end`: the app says no to that while it has to ask or wait, then exits with 1, since after an ordinary quit the updater would start its installer as Windows goes. Tests on other systems send that event themselves.
 - Off macOS a second copy hands over to the first (`requestSingleInstanceLock`).
