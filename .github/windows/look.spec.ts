@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { Ledger, chooseFolder, launch, openSettings, type TestApp } from '../../e2e/app'
+import { Ledger, chooseFolder, launch, openSettings, type TestApp, showTab } from '../../e2e/app'
 
 // Untai as it looks and answers on a Windows desktop: pictures of the whole screen, and keys pressed
 // through Windows itself, which the end-to-end tests don't do.
@@ -140,8 +140,11 @@ test('look', async () => {
     await page.keyboard.press('Escape')
 
     await card.dblclick()
-    await expect(page.getByRole('complementary').getByText('Ready for a look.')).toBeVisible()
+    await expect(page.getByRole('complementary').getByText('Every order needs one.')).toBeVisible()
     shoot('7-open-bead')
+    await showTab(page, 'Comments')
+    await expect(page.getByRole('complementary').getByText('Ready for a look.')).toBeVisible()
+    shoot('7-comments')
     await page.keyboard.press('Escape')
 
     press('%')

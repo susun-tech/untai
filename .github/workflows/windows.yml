@@ -1,6 +1,6 @@
-# Untai on Windows: its checks and end-to-end tests, pictures of it, and its installer, which is built
-# here, installed, tried, and made to update itself. For a version's tag, the `installer` artifact is
-# what goes on the release (CLAUDE.md).
+# Untai on Windows: its checks and end-to-end tests, and its installer, which is built here, installed,
+# tried, and made to update itself. For a version's tag, the `installer` artifact is what goes on the
+# release (CLAUDE.md). Pictures of it are taken only when asked for.
 name: Windows
 
 on:
@@ -8,6 +8,11 @@ on:
     branches: [windows]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      pictures:
+        description: Take pictures of it too
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -69,6 +74,7 @@ jobs:
 
   look:
     name: How it looks
+    if: ${{ inputs.pictures }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
