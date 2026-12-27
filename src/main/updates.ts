@@ -19,6 +19,7 @@ import { saved } from './bd'
 import { keepText, letTextGo } from './unsaved'
 import { createUpdates, type Updates } from './updater'
 import {
+  getMainWindow,
   hasMainWindow,
   keepWindowsClosed,
   openMainWindow,
@@ -91,8 +92,8 @@ export function updateState(): UpdateState {
 }
 
 function send(): void {
-  for (const window of BrowserWindow.getAllWindows())
-    window.webContents.send('updates:changed', updateState())
+  for (const { webContents } of BrowserWindow.getAllWindows())
+    if (!webContents.isDestroyed()) webContents.send('updates:changed', updateState())
 }
 
 function checkIfAllowed(): void {
@@ -135,9 +136,15 @@ export function startUpdates(): void {
       if (!failed) return
       if (handedOver) void restartWithout()
       // Closed while macOS took the update in. Otherwise the main window says so.
-      else if (!installing && !hasMainWindow()) {
-        openMainWindow()
-        void sayNotInstalled(error)
+      else if (!installing) {
+        const window = getMainWindow()
+        const reopen = (): void => {
+          openMainWindow()
+          void sayNotInstalled(error)
+        }
+        if (!window) reopen()
+        // Its page is gone already, and it follows.
+        else if (window.webContents.isDestroyed()) window.once('closed', reopen)
       }
     }
   })

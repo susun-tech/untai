@@ -72,6 +72,9 @@ export function BeadPanel({
   project: string
 }): React.JSX.Element {
   const openBead = useWorkspace((s) => s.openBead)
+  const hasPage =
+    useWorkspace(({ view }) => view.kind !== 'epic' || view.id !== bead.id) &&
+    index.epics.some((epic) => epic.bead.id === bead.id)
   const change = useWorkspace((s) => s.change)
   const expanded = useWorkspace((s) => s.expanded)
   const setExpanded = useWorkspace((s) => s.setExpanded)
@@ -408,7 +411,12 @@ export function BeadPanel({
                 />
               )}
               <Links title="Blocks" beads={blocked} onOpen={openBead} />
-              <Links title="Children" beads={index.children.get(bead.id) ?? []} onOpen={openBead} />
+              <Links
+                title="Children"
+                beads={index.children.get(bead.id) ?? []}
+                onOpen={openBead}
+                action={hasPage && <ShowInside id={bead.id} />}
+              />
               {loading && <LoadingTexts />}
               {detail && (
                 <>
@@ -529,16 +537,21 @@ function BeadLink({
 function Links({
   title,
   beads,
-  onOpen
+  onOpen,
+  action
 }: {
   title: string
   beads: Bead[]
   onOpen: (id: string) => void
+  action?: React.ReactNode
 }): React.JSX.Element | null {
   if (beads.length === 0) return null
   return (
     <section className="mt-6">
-      <h2 className="mb-1 font-medium">{title}</h2>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h2 className="font-medium">{title}</h2>
+        {action}
+      </div>
       {beads.map((bead) => (
         <BeadLink
           key={bead.id}
@@ -548,6 +561,23 @@ function Links({
         />
       ))}
     </section>
+  )
+}
+
+// To the epic's own board, list or hierarchy.
+function ShowInside({ id }: { id: string }): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const { show, setQuery } = useWorkspace.getState()
+        setQuery('')
+        show({ kind: 'epic', id })
+      }}
+      className="focus-ring cursor-pointer rounded-[6px] px-1.5 text-[12px] text-muted hover:text-ink"
+    >
+      Show only these
+    </button>
   )
 }
 

@@ -79,6 +79,8 @@ test('the breadcrumb leads back from an epic', async () => {
     .getByRole('button', { name: /^All epics/ })
     .click()
   await page.getByRole('row').getByRole('button', { name: 'Billing' }).click()
+  await page.getByRole('button', { name: 'Show only these' }).click()
+  await page.keyboard.press('Escape')
   await expect(crumbs.getByRole('heading', { name: 'Billing' })).toBeVisible()
   await expect(cards()).toHaveCount(1)
   await crumbs.getByRole('button', { name: 'All epics' }).click()

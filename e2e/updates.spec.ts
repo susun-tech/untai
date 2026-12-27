@@ -673,6 +673,37 @@ test.describe('while macOS takes the update in', () => {
     await t.close()
   })
 
+  test('a refusal just as its window closes does too', async () => {
+    const t = await launchUpdatable()
+    await chooseFolder(t, ledger.path)
+    await systemWaits(t)
+    await makeReady(t)
+    await noteRestart(t)
+    await pill(t, 'Update ready').click()
+    await t.page.getByRole('button', { name: 'Update now' }).click()
+    await expect(preparing(t)).toBeVisible()
+    const opened = t.app.waitForEvent('window')
+    // The page goes first, and the window after it.
+    await t.app.evaluate(({ BrowserWindow }) => {
+      const [window] = BrowserWindow.getAllWindows()
+      const globals = globalThis as Globals
+      window.webContents.once('destroyed', () => {
+        globals.answers.push(`${BrowserWindow.getAllWindows().length} window`)
+        try {
+          globals.updater.emit('error', new Error('read-only volume'))
+        } catch (error) {
+          globals.answers.push(String(error))
+        }
+      })
+      window.close()
+    })
+    await expect
+      .poll(() => t.app.evaluate(() => (globalThis as Globals).answers))
+      .toEqual(['1 window', 'Untai couldn’t install the update: read-only volume'])
+    await expect((await opened).getByRole('button', { name: 'Open folder…' })).toBeVisible()
+    await t.close()
+  })
+
   test('a change that fails to save stops it, though macOS is done while another still saves', async () => {
     // Fails the first update and does the second, two seconds each.
     const mark = join(bin, 'failed-once')

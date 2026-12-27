@@ -53,6 +53,8 @@ test('an epic shows only what is inside it', async () => {
     .getByRole('button', { name: /^All epics/ })
     .click()
   await t.page.getByRole('row').getByRole('button', { name: 'Recurring invoices' }).click()
+  await t.page.getByRole('button', { name: 'Show only these' }).click()
+  await t.page.keyboard.press('Escape')
   await expect(t.page.getByRole('heading', { name: 'Recurring invoices' })).toBeVisible()
   await expect(card(picker)).toBeVisible()
   await expect(card(webhook)).toHaveCount(0)

@@ -9,8 +9,7 @@ import {
   sortEpics,
   type Epic,
   type EpicSort,
-  type Progress,
-  type View
+  type Progress
 } from '@renderer/features/board/model'
 import { statusLabel } from '@renderer/lib/labels'
 import { cn } from '@renderer/lib/utils'
@@ -111,12 +110,20 @@ const CELL = 'h-11 border-t border-line/60 px-3'
 
 function Row({ epic }: { epic: Epic }): React.JSX.Element {
   const { bead } = epic
+  const open = useWorkspace((s) => s.opened === bead.id)
   return (
-    <tr className="relative hover:bg-ink/5">
+    <tr
+      data-bead={bead.id}
+      className={cn('relative scroll-mt-9', open ? 'bg-accent/12' : 'hover:bg-ink/5')}
+    >
       <td className={CELL}>
         <span className="flex items-center gap-2">
           <ShortId id={bead.id} className="w-14 shrink-0 truncate text-muted @max-xl:hidden" />
-          <Open view={{ kind: 'epic', id: bead.id }} title={bead.title} />
+          <Open
+            title={bead.title}
+            current={open}
+            onOpen={() => useWorkspace.getState().openBead(bead.id)}
+          />
         </span>
       </td>
       <td className={cn(CELL, '@max-xl:hidden')}>
@@ -144,7 +151,16 @@ function LooseRow({ progress }: { progress: Progress }): React.JSX.Element {
       <td className={CELL}>
         <span className="flex items-center gap-2">
           <span className="w-14 shrink-0 @max-xl:hidden" />
-          <Open view={{ kind: 'loose' }} title={NO_EPIC} className="text-muted" />
+          <Open
+            title={NO_EPIC}
+            onOpen={() => {
+              const { show, setQuery } = useWorkspace.getState()
+              // The filter found this row; it would hide most of what is inside.
+              setQuery('')
+              show({ kind: 'loose' })
+            }}
+            className="text-muted"
+          />
         </span>
       </td>
       <td className={cn(CELL, '@max-xl:hidden')} />
@@ -157,24 +173,22 @@ function LooseRow({ progress }: { progress: Progress }): React.JSX.Element {
 }
 
 function Open({
-  view,
   title,
+  current = false,
+  onOpen,
   className
 }: {
-  view: View
   title: string
+  current?: boolean
+  onOpen: () => void
   className?: string
 }): React.JSX.Element {
-  const { show, setQuery } = useWorkspace.getState()
   return (
     <button
       type="button"
       title={title}
-      onClick={() => {
-        // The filter found this row; it would hide most of what is inside.
-        setQuery('')
-        show(view)
-      }}
+      aria-current={current || undefined}
+      onClick={onOpen}
       className={cn(
         'min-w-0 cursor-pointer truncate text-left outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent',
         className
