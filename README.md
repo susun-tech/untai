@@ -148,7 +148,7 @@ Untai can update itself. The first time you open it, it asks whether it may chec
 
 Untai is new. It's developed on macOS, and untested on Linux.
 
-On Windows it's a preview: its tests and its installer run on GitHub's Windows machines, but nobody has used it on a real one yet. The keys this page gives with **⌘** take **Ctrl** there. What is known not to work:
+On Windows it's a preview: its tests and its installer run on GitHub's Windows machines, but it has had little use on real ones. The keys this page gives with **⌘** take **Ctrl** there. What is known not to work:
 
 - Notes and acceptance criteria can't be saved if they are over about 32,000 characters.
 - Changing thousands of beads at once fails.
