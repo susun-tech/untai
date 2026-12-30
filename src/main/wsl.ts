@@ -77,10 +77,11 @@ const STARTING = 90_000
 const MARK = '--untai--'
 
 // What the user's shell sets in its own files, where nvm, Homebrew and most installers put their
-// folders in PATH. Some do that only for a shell somebody types in, so it is started as one. Then
-// what is set without it, in case it never gets there.
+// folders in PATH. Some do that only for a shell somebody types in, so it is started as one, away
+// from the terminal WSL gives it: it would wait for that for ever. Then what is set without it, in
+// case it never gets there.
 const SHELL_ENV = `say='echo; echo ${MARK}; env; echo ${MARK}'
-timeout 20 "\${SHELL:-/bin/sh}" -lic "$say" </dev/null 2>/dev/null
+setsid timeout -k 2 20 "\${SHELL:-/bin/sh}" -lic "$say" </dev/null 2>/dev/null
 eval "$say"`
 
 export function shellEnv(stdout: string): Record<string, string> {
@@ -147,11 +148,13 @@ export async function bdIn({ distro }: Place): Promise<string> {
 const SENT = /^(SSH_AUTH_SOCK|https?_proxy|no_proxy|(BEADS|BD|DOLT|GIT)_\w+)$/i
 
 const GONE = 97
+// Without the terminal WSL gives it, where ssh could ask for something and nobody would see. Not by
+// `exec`: `setsid` wouldn't wait for it then.
 const IN_FOLDER = `cd "$1" 2>/dev/null || exit ${GONE}
 shift
 export PATH="$UNTAI_PATH"
 unset UNTAI_PATH
-exec "$@"`
+setsid "$@"`
 
 // Runs a program in the folder. `timeout` ends it inside too: ending wsl.exe may leave it running.
 export async function runInWsl(

@@ -79,7 +79,8 @@ test('says so when bd isn’t in there, and finds it once it is', async () => {
   sh('mv ~/.tools/bin/bd ~/bd.away')
   try {
     await chooseInWsl(FOLDER)
-    await expect(alert).toContainText(`could not find it in ${DISTRO}`)
+    // WSL can take a while to start.
+    await expect(alert).toContainText(`could not find it in ${DISTRO}`, { timeout: 40_000 })
   } finally {
     sh('mv ~/bd.away ~/.tools/bin/bd')
   }
