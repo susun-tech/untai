@@ -1,8 +1,15 @@
-import { readdirSync, statSync, watch, type FSWatcher } from 'fs'
+import { readdirSync, statSync, watch } from 'fs'
 import { join } from 'path'
+import { createInterface } from 'readline'
 import type { WebContents } from 'electron'
+import { lookAgain, placeOf, watchInWsl, type Place } from './wsl'
 
-const watchers = new Map<number, FSWatcher>()
+interface Watcher {
+  close: () => void
+}
+
+const watchers = new Map<number, Watcher>()
+const followed = new WeakSet<WebContents>()
 
 // The page reads everything back when told, which holds up whoever is changing things. So one change
 // is told at once, and of a run of them no more than this often, in milliseconds.
@@ -32,9 +39,27 @@ function sizes(beads: string): string {
 // Tells a window when its project changes, whoever changed it.
 export function watchProject(contents: WebContents, project: string): void {
   const id = contents.id
-  if (!watchers.has(id)) contents.once('destroyed', () => unwatch(id))
+  if (!followed.has(contents)) contents.once('destroyed', () => unwatch(id))
+  followed.add(contents)
   unwatch(id)
-  const beads = join(project, '.beads')
+  const tell = (): void => {
+    if (!contents.isDestroyed()) contents.send('beads:changed', project)
+  }
+  const place = placeOf(project)
+  const watcher = place ? watchLines(place, tell) : watchFiles(join(project, '.beads'), tell)
+  if (watcher) watchers.set(id, watcher)
+}
+
+// Starts again if WSL has been shut down since, which ends whatever runs in it. For when the page
+// reads its project back, as it does whenever the window is come back to: that starts WSL anyway.
+export function keepWatching(contents: WebContents, project: string): void {
+  const place = placeOf(project)
+  if (!place || watchers.has(contents.id)) return
+  lookAgain(place)
+  watchProject(contents, project)
+}
+
+function watchFiles(beads: string, tell: () => void): Watcher | null {
   let last = sizes(beads)
   // bd's own record of a write, for a database that isn't in there. It leaves out many (a label, a
   // reopening), and a plain `bd show` touches it too.
@@ -49,7 +74,7 @@ export function watchProject(contents: WebContents, project: string): void {
     if (!changed) return
     last = now
     told = Date.now()
-    if (!contents.isDestroyed()) contents.send('beads:changed', project)
+    tell()
   }
   try {
     const watcher = watch(beads, { recursive: true }, (_event, name) => {
@@ -58,12 +83,50 @@ export function watchProject(contents: WebContents, project: string): void {
       const wait = Math.min(APART, Math.max(300, told + APART - Date.now()))
       timer ??= setTimeout(check, wait)
     })
-    watcher.on('error', () => unwatch(id))
+    watcher.on('error', () => watcher.close())
     watcher.on('close', () => clearTimeout(timer))
-    watchers.set(id, watcher)
+    return watcher
   } catch {
     // No watching on this file system: reloading on focus still works.
+    return null
   }
+}
+
+// What a line of watchInWsl says about the data, without what doesn't matter there. `cksum` of
+// nothing has a size of 0.
+export function dataIn(line: string): string {
+  const [sum, size, ...touched] = line.split(' ')
+  return size === '0' ? touched.join(' ') : `${sum} ${size}`
+}
+
+function watchLines(place: Place, tell: () => void): Watcher {
+  const child = watchInWsl(place)
+  let last: string | undefined
+  let told = 0
+  const lines = createInterface({ input: child.stdout! })
+  lines.on('line', (line) => {
+    const now = dataIn(line)
+    last ??= now
+    // Too soon after the one before, it is seen again in the next line.
+    if (now === last || Math.abs(Date.now() - told) < APART) return
+    last = now
+    told = Date.now()
+    tell()
+  })
+  const watcher = {
+    close: () => {
+      lines.close()
+      child.stdin?.end()
+      child.kill()
+    }
+  }
+  const over = (): void => {
+    for (const [id, other] of watchers) if (other === watcher) watchers.delete(id)
+  }
+  child.stdin?.on('error', () => {})
+  child.on('error', over)
+  child.on('exit', over)
+  return watcher
 }
 
 function unwatch(id: number): void {

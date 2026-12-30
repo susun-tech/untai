@@ -99,6 +99,14 @@ describe('sortEpics', () => {
     expect(sorted('completion', false)).toEqual(['half', 'also', 'done', 'none'])
   })
 
+  it('orders by how many beads are inside, with ties as they were', () => {
+    const some = [...epics, epic('two', 0, 2)]
+    const byBeads = (descending: boolean): string[] =>
+      sortEpics(some, { by: 'beads', descending }).map((e) => e.bead.id)
+    expect(byBeads(true)).toEqual(['also', 'done', 'half', 'two', 'none'])
+    expect(byBeads(false)).toEqual(['none', 'half', 'two', 'done', 'also'])
+  })
+
   it('orders by title either way', () => {
     expect(sorted('title', false)).toEqual(['also', 'done', 'half', 'none'])
     expect(sorted('title', true)).toEqual(['none', 'half', 'done', 'also'])

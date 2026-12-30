@@ -16,8 +16,9 @@ import {
   updateState
 } from './updates'
 import { setUnsaved } from './unsaved'
-import { watchProject } from './watch'
+import { keepWatching, watchProject } from './watch'
 import { openSettingsWindow } from './windows'
+import { hasWsl, homeInWsl } from './wsl'
 
 function handle<A extends unknown[], T>(
   channel: string,
@@ -44,13 +45,17 @@ async function open(event: IpcMainInvokeEvent, folder: string): Promise<Project 
 
 export function registerIpc(): void {
   handle('projects:list', () => listProjects())
-  handle('projects:choose', async (event) => {
+  handle('projects:hasWsl', () => hasWsl())
+  handle('projects:choose', async (event, inWsl?: boolean) => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window) return null
+    // The dialog doesn't always list WSL, so it starts in there.
+    const defaultPath = inWsl ? await homeInWsl() : undefined
     const { filePaths } = await dialog.showOpenDialog(window, {
       message: 'Choose a project that uses beads',
       buttonLabel: 'Open Project',
-      properties: ['openDirectory']
+      properties: ['openDirectory'],
+      defaultPath
     })
     return filePaths.length ? open(event, filePaths[0]) : null
   })
@@ -59,7 +64,10 @@ export function registerIpc(): void {
   handle('projects:forget', (_event, path: string) => forgetProject(path))
   handle('projects:me', (_event, path: string) => me(knownProject(path)))
 
-  handle('beads:load', (_event, project: string) => load(knownProject(project)))
+  handle('beads:load', (event, project: string) => {
+    keepWatching(event.sender, knownProject(project))
+    return load(project)
+  })
   handle('beads:show', (_event, project: string, id: string) => show(knownProject(project), id))
   handle('beads:create', (_event, project: string, bead: NewBead) =>
     create(knownProject(project), bead)

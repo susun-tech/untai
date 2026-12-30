@@ -1,9 +1,10 @@
 // The projects opened before, in projects.json in the app's userData folder.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'fs'
-import { basename, dirname, join } from 'path'
+import path, { join, posix } from 'path'
 import { app } from 'electron'
 import type { Project } from '@shared/types'
 import { checkBd, where } from './bd'
+import { folderAt, placeOf } from './wsl'
 
 const file = (): string => join(app.getPath('userData'), 'projects.json')
 
@@ -25,11 +26,20 @@ function save(projects: Project[]): void {
 
 // The folder may be anywhere inside a project: bd finds its .beads, as it does in a terminal.
 export async function openProject(folder: string): Promise<Project> {
-  if (!existsSync(folder)) throw new Error(`${folder} is no longer there.`)
-  await checkBd()
+  const place = placeOf(folder)
+  // Asking Windows about one in WSL would hold up the app while that starts. bd says it instead.
+  if (!place && !existsSync(folder)) throw new Error(`${folder} is no longer there.`)
+  await checkBd(folder)
   const found = await where(folder)
-  const path = basename(found.path) === '.beads' ? dirname(found.path) : folder
-  return { path, name: basename(path), prefix: found.prefix, openedAt: Date.now() }
+  const paths = place ? posix : path
+  const inside = paths.basename(found.path) === '.beads'
+  const own = inside ? paths.dirname(found.path) : (place?.path ?? folder)
+  return {
+    path: place ? folderAt(place, own) : own,
+    name: paths.basename(own),
+    prefix: found.prefix,
+    openedAt: Date.now()
+  }
 }
 
 export function rememberProject(project: Project): void {

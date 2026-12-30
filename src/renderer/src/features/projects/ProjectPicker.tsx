@@ -8,12 +8,14 @@ import { UpdateBadge } from '@renderer/features/updates/UpdateBadge'
 import { UpdateCards } from '@renderer/features/updates/UpdateCards'
 import { dateLabel } from '@renderer/lib/labels'
 import { useWorkspace } from '@renderer/store/workspace'
+import { useHasWsl } from './useHasWsl'
 
 export function ProjectPicker(): React.JSX.Element {
   const open = useWorkspace((s) => s.open)
   const [projects, setProjects] = useState<Project[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const hasWsl = useHasWsl()
 
   useEffect(() => {
     void window.api.projects.list().then(setProjects)
@@ -81,15 +83,26 @@ export function ProjectPicker(): React.JSX.Element {
           </ul>
         )}
 
-        <Button
-          variant="primary"
-          disabled={busy}
-          onClick={() => void attempt(() => window.api.projects.choose())}
-          className="mt-5 h-8 self-start"
-        >
-          <FolderOpenIcon className="size-4" />
-          Open folder…
-        </Button>
+        <div className="mt-5 flex gap-2">
+          <Button
+            variant="primary"
+            disabled={busy}
+            onClick={() => void attempt(() => window.api.projects.choose())}
+            className="h-8"
+          >
+            <FolderOpenIcon className="size-4" />
+            Open folder…
+          </Button>
+          {hasWsl && (
+            <Button
+              disabled={busy}
+              onClick={() => void attempt(() => window.api.projects.choose(true))}
+              className="h-8"
+            >
+              Open folder in WSL…
+            </Button>
+          )}
+        </div>
         {error && (
           <p role="alert" className="mt-4 text-danger">
             {error}
