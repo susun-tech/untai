@@ -18,9 +18,11 @@ import type {
 export interface Api {
   projects: {
     list: () => Promise<Project[]>
-    // Asks for a folder. Null when the user cancels, or would rather stay in the open project, whose
-    // unsaved text goes with it.
-    choose: () => Promise<Project | null>
+    // Whether this is Windows with a Linux in WSL, which has projects of its own.
+    hasWsl: () => Promise<boolean>
+    // Asks for a folder, starting from the user's own in WSL if told to. Null when the user cancels,
+    // or would rather stay in the open project, whose unsaved text goes with it.
+    choose: (inWsl?: boolean) => Promise<Project | null>
     open: (path: string) => Promise<Project | null>
     // For leaving it without opening another: whether the user is fine with that.
     mayLeave: () => Promise<boolean>

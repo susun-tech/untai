@@ -1,5 +1,5 @@
-# Untai on Windows: its checks and end-to-end tests, and its installer, which is built here, installed,
-# tried, and made to update itself. For a version's tag, the `installer` artifact is what goes on the
+# Untai on Windows: its checks and end-to-end tests, one of them with a project in WSL, and its
+# installer, which is built here, installed, tried, and made to update itself. For a version's tag, the `installer` artifact is what goes on the
 # release (CLAUDE.md). Pictures of it are taken only when asked for.
 name: Windows
 
@@ -68,6 +68,41 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: test-results-${{ matrix.shard }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  wsl:
+    name: A project in WSL
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      UNTAI_TEST_WSL: Ubuntu-24.04
+      BD_LINUX_SHA256: 14b7d8edd3c45a1799f45bdfdfcf1a57dd85a83ec05432d9bcc8f4eb434d676b
+      # Else wsl.exe answers in UTF-16, and Git's shell takes the paths in there for its own.
+      WSL_UTF8: 1
+      MSYS_NO_PATHCONV: 1
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/windows
+      - name: Set up a Linux in WSL
+        run: |
+          wsl.exe --install "$UNTAI_TEST_WSL" --no-launch --web-download
+          wsl.exe --set-default "$UNTAI_TEST_WSL"
+          wsl.exe -d "$UNTAI_TEST_WSL" -u root --exec env \
+            "BD_VERSION=$BD_VERSION" "BD_LINUX_SHA256=$BD_LINUX_SHA256" bash .github/windows/wsl.sh
+          # It reads whose it is when it starts.
+          wsl.exe --terminate "$UNTAI_TEST_WSL"
+          test "$(wsl.exe -d "$UNTAI_TEST_WSL" --exec whoami)" = aisyah
+          wsl.exe --list --verbose
+      - run: pnpm exec playwright test wsl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results-wsl
           path: test-results
           if-no-files-found: ignore
           retention-days: 7

@@ -11,6 +11,7 @@ import {
   LayoutGridIcon,
   SearchIcon,
   SquarePenIcon,
+  TerminalIcon,
   UserIcon,
   ZapIcon,
   type LucideIcon
@@ -27,6 +28,7 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui-sdk/menu'
+import { useHasWsl } from '@renderer/features/projects/useHasWsl'
 import { SettingsButton } from '@renderer/features/settings/SettingsButton'
 import { UpdateBadge } from '@renderer/features/updates/UpdateBadge'
 import { MAC } from '@renderer/lib/platform'
@@ -129,6 +131,7 @@ function ProjectMenu({ project }: { project: Project }): React.JSX.Element {
   const open = useWorkspace((s) => s.open)
   const leave = useWorkspace((s) => s.leave)
   const [others, setOthers] = useState<Project[]>([])
+  const hasWsl = useHasWsl()
 
   const go = async (find: () => Promise<Project | null>): Promise<void> => {
     try {
@@ -181,6 +184,12 @@ function ProjectMenu({ project }: { project: Project }): React.JSX.Element {
           <FolderOpenIcon />
           Open folder…
         </MenuItem>
+        {hasWsl && (
+          <MenuItem value="wsl" onSelect={() => void go(() => window.api.projects.choose(true))}>
+            <TerminalIcon />
+            Open folder in WSL…
+          </MenuItem>
+        )}
         <MenuItem value="all" onSelect={() => void showAll()}>
           <LayoutGridIcon />
           All projects

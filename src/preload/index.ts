@@ -18,7 +18,8 @@ function listen<T>(channel: string, listener: (value: T) => void): () => void {
 const api: Api = {
   projects: {
     list: () => invoke('projects:list'),
-    choose: () => invoke('projects:choose'),
+    hasWsl: () => invoke('projects:hasWsl'),
+    choose: (inWsl) => invoke('projects:choose', inWsl),
     open: (path) => invoke('projects:open', path),
     mayLeave: () => invoke('projects:mayLeave'),
     forget: (path) => invoke('projects:forget', path),

@@ -114,6 +114,8 @@ To check a download first, compare what this prints with the installer's line in
 Get-FileHash untai-*-setup.exe
 ```
 
+For a project you keep inside WSL, choose **Open folder in WSL…**, which starts in your home folder there. Untai then runs the `bd` and git inside that Linux, so `bd` has to be installed in there, and needn't be on Windows. An open project keeps WSL running.
+
 To remove Untai, uninstall it under **Apps** in Windows Settings. That leaves its settings in `%APPDATA%\Untai`, and your beads where they are, in your projects.
 
 Untai isn't on winget yet. See [Status](#status) for what doesn't work on Windows.
@@ -133,7 +135,7 @@ pnpm start         # builds Untai and opens it, with nothing installed
 
 ### What Untai needs
 
-- `bd` 1.4.0 or newer (`brew install beads`, or on Windows `winget install GasTownHall.Beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. On Windows, those last two are the folders that beads’ own installer, winget and npm use. Set `UNTAI_BD` to use another.
+- `bd` 1.4.0 or newer (`brew install beads`, or on Windows `winget install GasTownHall.Beads`). Untai looks on your `PATH`, then in `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. On Windows, those last two are the folders that beads’ own installer, winget and npm use. For a project in WSL it looks inside, on the `PATH` your shell sets there. Set `UNTAI_BD` to use another, except in WSL.
 - A project set up with `bd init`. Untai is tested with bd's embedded database, its default; server mode is untested.
 
 Untai runs your own `bd` for everything and never opens the database itself.
@@ -148,7 +150,6 @@ Untai is new. It's developed on macOS, and untested on Linux.
 
 On Windows it's a preview: its tests and its installer run on GitHub's Windows machines, but nobody has used it on a real one yet. The keys this page gives with **⌘** take **Ctrl** there. What is known not to work:
 
-- A project kept inside WSL can't be opened.
 - Notes and acceptance criteria can't be saved if they are over about 32,000 characters.
 - Changing thousands of beads at once fails.
 - A project's folder can't be moved or renamed while Untai is open.

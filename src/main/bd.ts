@@ -1,6 +1,5 @@
 // Everything Untai knows about a project comes from running the user's own `bd`. It never opens
 // the Dolt database itself: the schema is bd's, and changes between releases.
-import { execFile } from 'child_process'
 import { homedir } from 'os'
 import type {
   BeadDetail,
@@ -36,7 +35,9 @@ import {
   type TextChange
 } from './bdOutput'
 import { SEARCH_PATH, find } from './programs'
+import { runProgram, type Output } from './run'
 import { inTurn, sharing } from './turns'
+import { bdIn, envIn, placeOf, runInWsl } from './wsl'
 
 function findBd(): string {
   const file = process.env.UNTAI_BD || find('bd', '@beads/bd/bin')
@@ -45,39 +46,20 @@ function findBd(): string {
   return file
 }
 
-interface Output {
-  code: number
-  stdout: string
-  stderr: string
-}
+// Nobody can answer a prompt from git here.
+const QUIET = { NO_COLOR: '1', GIT_TERMINAL_PROMPT: '0' }
 
-function run(cwd: string, args: string[], timeout: number, input = ''): Promise<Output> {
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      findBd(),
-      args,
-      {
-        cwd,
-        // Nobody can answer a prompt from git here.
-        env: {
-          ...process.env,
-          PATH: SEARCH_PATH,
-          NO_COLOR: '1',
-          GIT_TERMINAL_PROMPT: '0'
-        },
-        maxBuffer: 256 * 1024 * 1024,
-        timeout
-      },
-      (error, stdout, stderr) => {
-        if (!error) resolve({ code: 0, stdout, stderr })
-        else if (error.killed) reject(new Error('bd took too long to answer.'))
-        else resolve({ code: typeof error.code === 'number' ? error.code : 1, stdout, stderr })
-      }
-    )
-    // bd may exit without reading it, which would otherwise be an uncaught EPIPE.
-    child.stdin?.on('error', () => {})
-    child.stdin?.end(input)
-  })
+const LATE = 'bd took too long to answer.'
+
+// The project's own bd: the one in WSL, for a project there.
+async function run(cwd: string, args: string[], timeout: number, input = ''): Promise<Output> {
+  const place = placeOf(cwd)
+  if (place) {
+    const program = [await bdIn(place), ...args]
+    return runInWsl(place, program, { env: QUIET, timeout, late: LATE, input })
+  }
+  const env = { ...process.env, PATH: SEARCH_PATH, ...QUIET }
+  return runProgram(findBd(), args, { cwd, env, timeout, late: LATE, input })
 }
 
 async function exec(cwd: string, args: string[], timeout: number, input?: string): Promise<string> {
@@ -129,8 +111,8 @@ function write(project: string, args: string[], input?: string): Promise<string>
   return written(project, () => exec(project, [...args, '--json'], 0, input))
 }
 
-export async function checkBd(): Promise<void> {
-  const output = await exec(homedir(), ['version'], 10_000)
+export async function checkBd(folder: string): Promise<void> {
+  const output = await exec(placeOf(folder) ? folder : homedir(), ['version'], 10_000)
   const version = parseVersion(output)
   if (!version || !isAtLeast(version, MIN_BD))
     throw new Error(`Untai needs bd ${MIN_BD} or newer. This one is ${version ?? output.trim()}.`)
@@ -142,20 +124,26 @@ export function where(folder: string): Promise<{ path: string; prefix: string }>
 
 // The name bd gives whoever writes from here, found the way bd does: it has no command that says.
 export async function me(project: string): Promise<string> {
-  const { BEADS_ACTOR, BD_ACTOR, USER = '' } = process.env
+  const place = placeOf(project)
+  const { BEADS_ACTOR, BD_ACTOR, USER = '' } = place ? await envIn(place) : process.env
   const set = async (): Promise<string> =>
     (await read<{ value: string }>(project, ['config', 'get', 'actor'])).value
   return BEADS_ACTOR || BD_ACTOR || (await set()) || (await gitName(project)) || USER
 }
 
 async function gitName(cwd: string): Promise<string> {
-  const git = find('git')
+  const place = placeOf(cwd)
+  const git = place ? 'git' : find('git')
   if (!git) return ''
-  return new Promise((resolve) => {
-    execFile(git, ['config', 'user.name'], { cwd, timeout: 10_000 }, (error, stdout) =>
-      resolve(error ? '' : stdout.trim())
-    )
-  })
+  const args = ['config', 'user.name']
+  const options = { timeout: 10_000, late: '' }
+  const asked = place
+    ? runInWsl(place, [git, ...args], options)
+    : runProgram(git, args, { cwd, ...options })
+  return asked.then(
+    ({ code, stdout }) => (code === 0 ? stdout.trim() : ''),
+    () => ''
+  )
 }
 
 // Asked for after every write and whenever bd reports one, so a burst of changes would pile up.
